@@ -1277,16 +1277,6 @@ h3 {
   background: linear-gradient(150deg, color-mix(in srgb, var(--accent) 30%, var(--card)), var(--bg-alt));
 }
 
-.profile-banner-edit {
-  position: absolute;
-  top: 10px;
-  right: 10px;
-  background: rgba(4, 4, 4, 0.55);
-  border-color: rgba(255, 255, 255, 0.2);
-  color: #fff;
-  backdrop-filter: blur(4px);
-}
-
 .profile-avatar-wrap {
   position: relative;
   z-index: 1;

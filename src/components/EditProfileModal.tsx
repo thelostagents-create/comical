@@ -1,0 +1,197 @@
+import { useState } from "react";
+import { containsBlockedLanguage } from "../lib/contentFilter";
+import { withCardDefaults } from "../lib/profileCard";
+import type { Profile, ProfileCard as ProfileCardData } from "../types";
+import ImageField from "./ImageField";
+import Modal from "./Modal";
+import ProfileCard from "./ProfileCard";
+
+export type ProfilePatch = Pick<Profile, "bio" | "avatar_url" | "banner_url" | "fandoms" | "nickname"> & {
+  card: ProfileCardData;
+};
+
+function HexField({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+  return (
+    <div className="field" style={{ flex: 1, minWidth: 0 }}>
+      <span>{label}</span>
+      <div style={{ display: "flex", gap: 6 }}>
+        <input
+          type="color"
+          aria-label={`${label} color`}
+          value={/^#[0-9a-fA-F]{6}$/.test(value) ? value : "#000000"}
+          onChange={(e) => onChange(e.target.value)}
+          style={{ width: 42, height: 42, flex: "0 0 auto", padding: 4 }}
+        />
+        <input aria-label={`${label} hex code`} value={value} placeholder="#aabbcc" onChange={(e) => onChange(e.target.value)} style={{ minWidth: 0 }} />
+      </div>
+    </div>
+  );
+}
+
+function BoxEditor({
+  headerValue,
+  onHeader,
+  bodyValue,
+  onBody,
+}: {
+  headerValue: string;
+  onHeader: (v: string) => void;
+  bodyValue: string;
+  onBody: (v: string) => void;
+}) {
+  return (
+    <div className="field">
+      <input value={headerValue} onChange={(e) => onHeader(e.target.value)} placeholder="Box header" style={{ fontWeight: 700, marginBottom: 6 }} maxLength={30} />
+      <textarea rows={2} value={bodyValue} onChange={(e) => onBody(e.target.value)} maxLength={200} />
+    </div>
+  );
+}
+
+export default function EditProfileModal({
+  initial,
+  onClose,
+  onSaved,
+}: {
+  initial: Profile;
+  onClose: () => void;
+  onSaved: (patch: ProfilePatch) => Promise<void>;
+}) {
+  const [bannerUrl, setBannerUrl] = useState(initial.banner_url ?? "");
+  const [avatarUrl, setAvatarUrl] = useState(initial.avatar_url ?? "");
+  const [nickname, setNickname] = useState(initial.nickname);
+  const [fandoms, setFandoms] = useState(initial.fandoms);
+  const [bio, setBio] = useState(initial.bio);
+  const [card, setCard] = useState<ProfileCardData>(withCardDefaults(initial.card));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const details = {
+    bio: bio.trim(),
+    avatar_url: avatarUrl.trim() || null,
+    banner_url: bannerUrl.trim() || null,
+    fandoms: fandoms.trim(),
+    nickname: nickname.trim(),
+  };
+
+  function patch(p: Partial<ProfileCardData>) {
+    setCard((prev) => ({ ...prev, ...p }));
+    setError(null);
+  }
+
+  function setGalleryAt(i: number, url: string) {
+    const g = [...card.gallery];
+    while (g.length < 3) g.push("");
+    g[i] = url;
+    patch({ gallery: g.slice(0, 3) });
+  }
+
+  async function handleSave() {
+    const textFields = [
+      nickname, fandoms, bio,
+      card.title, card.blurb,
+      card.box1Title, card.box1Body,
+      card.box2Title, card.box2Body,
+      card.box3Title, card.box3Body,
+    ];
+    if (textFields.some((t) => containsBlockedLanguage(t))) {
+      setError("That contains language that's not allowed here.");
+      return;
+    }
+    setBusy(true);
+    try {
+      await onSaved({ ...details, card });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn't save your profile.");
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Modal title="Edit profile" onClose={onClose}>
+      <div className="tabs-inline" role="group" aria-label="Profile style" style={{ marginBottom: 0, flexShrink: 0 }}>
+        <button className={card.enabled ? "" : "active"} aria-pressed={!card.enabled} style={{ flex: 1 }} onClick={() => patch({ enabled: false })}>
+          Standard
+        </button>
+        <button className={card.enabled ? "active" : ""} aria-pressed={card.enabled} style={{ flex: 1 }} onClick={() => patch({ enabled: true })}>
+          Custom
+        </button>
+      </div>
+
+      {card.enabled && (
+        <div style={{ width: "100%", maxWidth: 340, margin: "4px auto" }}>
+          <ProfileCard profile={{ ...initial, ...details }} card={card} />
+        </div>
+      )}
+
+      <ImageField label="Banner image" value={bannerUrl} onChange={setBannerUrl} folder="profile-banners" />
+      <ImageField label="Avatar photo" value={avatarUrl} onChange={setAvatarUrl} folder="avatars" />
+      <label className="field">
+        <span>Nickname (shown instead of your username)</span>
+        <input
+          value={nickname}
+          onChange={(e) => { setNickname(e.target.value); setError(null); }}
+          placeholder={initial.username}
+          maxLength={40}
+        />
+      </label>
+      {!card.enabled && (
+        <label className="field">
+          <span>Fandoms (comma-separated)</span>
+          <input
+            value={fandoms}
+            onChange={(e) => { setFandoms(e.target.value); setError(null); }}
+            placeholder="marvel, owl house, dc"
+            maxLength={140}
+          />
+        </label>
+      )}
+      <label className="field">
+        <span>Bio</span>
+        <textarea value={bio} onChange={(e) => { setBio(e.target.value); setError(null); }} maxLength={280} />
+      </label>
+
+      {card.enabled && (
+        <>
+          <label className="field">
+            <span>Title (shown in the header bar)</span>
+            <input value={card.title} onChange={(e) => patch({ title: e.target.value })} placeholder={`${nickname.trim() || initial.username}'s profile`} maxLength={40} />
+          </label>
+          <label className="field">
+            <span>Status line (shown under the header)</span>
+            <input value={card.blurb} onChange={(e) => patch({ blurb: e.target.value })} placeholder="e.g. reading comics :D" maxLength={60} />
+          </label>
+
+          <div className="section-title" style={{ marginTop: 6 }}>Colors</div>
+          <div style={{ display: "flex", gap: 10 }}>
+            <HexField label="Background" value={card.bgColor} onChange={(v) => patch({ bgColor: v })} />
+            <HexField label="Box" value={card.cardColor} onChange={(v) => patch({ cardColor: v })} />
+          </div>
+          <div style={{ display: "flex", gap: 10 }}>
+            <HexField label="Accent" value={card.accentColor} onChange={(v) => patch({ accentColor: v })} />
+            <HexField label="Text" value={card.textColor} onChange={(v) => patch({ textColor: v })} />
+          </div>
+          <div style={{ display: "flex", gap: 10 }}>
+            <HexField label="Name" value={card.nameColor} onChange={(v) => patch({ nameColor: v })} />
+            <HexField label="Border" value={card.borderColor} onChange={(v) => patch({ borderColor: v })} />
+          </div>
+
+          <div className="section-title" style={{ marginTop: 10 }}>Boxes (rename any header)</div>
+          <BoxEditor headerValue={card.box1Title} onHeader={(v) => patch({ box1Title: v })} bodyValue={card.box1Body} onBody={(v) => patch({ box1Body: v })} />
+          <BoxEditor headerValue={card.box2Title} onHeader={(v) => patch({ box2Title: v })} bodyValue={card.box2Body} onBody={(v) => patch({ box2Body: v })} />
+          <BoxEditor headerValue={card.box3Title} onHeader={(v) => patch({ box3Title: v })} bodyValue={card.box3Body} onBody={(v) => patch({ box3Body: v })} />
+
+          <div className="section-title" style={{ marginTop: 10 }}>Gallery (up to 3 images)</div>
+          {[0, 1, 2].map((i) => (
+            <ImageField key={i} label={`Image ${i + 1}`} value={card.gallery[i] ?? ""} onChange={(v) => setGalleryAt(i, v)} folder="profile-card" />
+          ))}
+        </>
+      )}
+
+      {error && <div className="auth-error">{error}</div>}
+      <div className="modal-actions">
+        <button className="btn-secondary" onClick={onClose}>Cancel</button>
+        <button className="btn-primary" disabled={busy} onClick={handleSave}>Save</button>
+      </div>
+    </Modal>
+  );
+}

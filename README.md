@@ -84,11 +84,11 @@ readers to see their activity — a Goodreads-style tracker for comics.
   You're notified when someone reacts to or replies to your Fandom post, or
   follows you (never for your own actions on your own stuff). Tap the bell
   to see recent activity and jump to it; opening the list marks it read.
-- **Favorite comics** — pick up to 9 favorite series on your profile
+- **Favorite comics** — pick up to 3 favorite series on your profile
   (shown above favorite characters), picked only from comics already in
   *your own library* (not the whole shared catalog) — search and tap, no
   ad-hoc creation. Tap a favorite to open that series.
-- **Favorite characters** — pick up to 9 favorite characters on your
+- **Favorite characters** — pick up to 3 favorite characters on your
   profile, each with its own photo (search the catalog or type a new name).
   Tap one to see every comic run you've read that features them (3 at a
   time, same up/down paging as Journal), based on the same real Comic Vine
@@ -106,9 +106,9 @@ readers to see their activity — a Goodreads-style tracker for comics.
   you design yourself: a custom title bar and status line, your own color
   scheme (starts out matching the site's beige theme), three freely-renamed
   boxes (Likes/Dislikes/Currently Reading, or anything else), and up to 3
-  gallery images. Turn it on from "Customize card" on your own profile;
-  your banner, avatar, username, and bio still come from your regular
-  profile.
+  gallery images. "Edit profile" on your own profile has a Standard /
+  Custom switch at the top; your banner, avatar, nickname, and bio are
+  shared between the two.
 - **Admin moderation** — admins get a delete button on *any* Fandom post
   (not just their own), right on the Fandom board itself. A shield icon in
   the top bar (visible only to admins) opens a separate panel to mute
@@ -177,6 +177,8 @@ src/
     Fandom.tsx             # tweet-style posts, reactions, hashtag search
     Feed.tsx                # activity from people you follow + find friends
     Profile.tsx              # your or someone else's profile, favorite characters
+    EditProfileModal.tsx      # standard/custom profile editor
+    ProfileCard.tsx            # renders the custom profile card
     AccentPicker.tsx          # accent color picker modal
     ImageField.tsx             # image input: paste a URL or import a photo
     RatingStars.tsx, Modal.tsx, Icons.tsx, Toast.tsx   # shared UI
@@ -298,7 +300,8 @@ and favorite-character runs will simply stay empty for them.
   `fandom_reactions` is one row per user/post/reaction-type (👍 ❤️ 😂 😮 😢).
 - `favorite_characters` links a user to a character on their profile, with
   its own optional `image_url` so a favorite can have a different photo
-  than the shared catalog entry. Capped at 9 per user.
+  than the shared catalog entry. Capped at 3 per user (in
+  the client).
 - `issue_characters` links an issue to the characters Comic Vine says
   appear in it (`character_credits`), populated automatically on import —
   this is the *only* source most-read-characters and favorite-character

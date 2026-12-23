@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { useAuth } from "../auth";
-import { containsBlockedLanguage } from "../lib/contentFilter";
 import {
   addFavoriteCharacter,
   addFavoriteSeries,
@@ -29,11 +28,11 @@ import {
 } from "../lib/data";
 import { withCardDefaults } from "../lib/profileCard";
 import type { Character, Profile as ProfileType, Series } from "../types";
+import EditProfileModal from "./EditProfileModal";
 import { Icon } from "./Icons";
 import ImageField from "./ImageField";
 import Modal from "./Modal";
 import ProfileCardView from "./ProfileCard";
-import ProfileCardEditor from "./ProfileCardEditor";
 
 export default function Profile({
   userId,
@@ -55,7 +54,6 @@ export default function Profile({
   const [favorites, setFavorites] = useState<FavoriteCharacterRow[]>([]);
   const [favoriteSeries, setFavoriteSeries] = useState<FavoriteSeriesRow[]>([]);
   const [editing, setEditing] = useState(false);
-  const [editingCard, setEditingCard] = useState(false);
   const [addingFavorite, setAddingFavorite] = useState(false);
   const [addingFavoriteSeries, setAddingFavoriteSeries] = useState(false);
   const [openFavorite, setOpenFavorite] = useState<FavoriteCharacterRow | null>(null);
@@ -116,11 +114,15 @@ export default function Profile({
   async function handleRemoveFavorite(id: string) {
     setFavorites((prev) => prev.filter((f) => f.id !== id));
     await removeFavoriteCharacter(id);
+    // Someone who saved more than the current cap has older picks waiting
+    // past it, so refetch to let the next one take the freed slot.
+    setFavorites(await fetchFavoriteCharacters(userId));
   }
 
   async function handleRemoveFavoriteSeries(id: string) {
     setFavoriteSeries((prev) => prev.filter((f) => f.id !== id));
     await removeFavoriteSeries(id);
+    setFavoriteSeries(await fetchFavoriteSeries(userId));
   }
 
   async function openFavoriteRuns(fav: FavoriteCharacterRow) {
@@ -153,22 +155,11 @@ export default function Profile({
 
   const card = withCardDefaults(target.card);
 
-  async function toggleCardMode() {
-    await updateProfile(userId, { card: { ...card, enabled: !card.enabled } });
-    await refreshProfile();
-    reload();
-  }
-
   return (
     <div>
       {card.enabled ? (
-        <div style={{ position: "relative", marginBottom: 14 }}>
+        <div style={{ marginBottom: 14 }}>
           <ProfileCardView profile={target} card={card} />
-          {isSelf && (
-            <button className="icon-btn profile-banner-edit" onClick={() => setEditingCard(true)} aria-label="Customize profile card">
-              <Icon name="edit" size={15} />
-            </button>
-          )}
         </div>
       ) : (
       <div className="profile-header">
@@ -177,11 +168,6 @@ export default function Profile({
             <img src={target.banner_url} alt="" />
           ) : (
             <div className="profile-banner-placeholder" />
-          )}
-          {isSelf && (
-            <button className="icon-btn profile-banner-edit" onClick={() => setEditing(true)} aria-label="Edit profile">
-              <Icon name="edit" size={15} />
-            </button>
           )}
         </div>
         <div className="profile-avatar-wrap">
@@ -208,17 +194,7 @@ export default function Profile({
             : undefined
         }
       >
-        <div className="stats-row" style={{ justifyContent: "center", alignItems: "center" }}>
-          {isSelf && (
-            <button
-              className="icon-btn"
-              onClick={toggleCardMode}
-              aria-label={card.enabled ? "Switch to standard profile" : "Switch to custom card"}
-              style={card.enabled ? { background: card.cardColor, borderColor: card.borderColor, color: card.textColor } : undefined}
-            >
-              <Icon name="edit" size={15} />
-            </button>
-          )}
+        <div className="stats-row" style={{ justifyContent: "center" }}>
           <div className="stat">
             <b style={card.enabled ? { color: card.textColor } : undefined}>{stats.seriesCount}</b>
             <span style={card.enabled ? { color: card.textColor } : undefined}>Series</span>
@@ -237,8 +213,16 @@ export default function Profile({
           </div>
         </div>
 
-        {!isSelf && (
-          <button className="btn-secondary" onClick={toggleFollow}>
+        {isSelf ? (
+          <button className="btn-primary" style={{ display: "block", margin: "0 auto", padding: "9px 20px", fontSize: 13 }} onClick={() => setEditing(true)}>
+            Edit profile
+          </button>
+        ) : (
+          <button
+            className="btn-secondary"
+            style={card.enabled ? { color: card.textColor, borderColor: card.borderColor } : undefined}
+            onClick={toggleFollow}
+          >
             {isFollowing ? "Following" : "Follow"}
           </button>
         )}
@@ -344,19 +328,6 @@ export default function Profile({
             await updateProfile(userId, patch);
             await refreshProfile();
             setEditing(false);
-            reload();
-          }}
-        />
-      )}
-
-      {editingCard && (
-        <ProfileCardEditor
-          profile={target}
-          onClose={() => setEditingCard(false)}
-          onSaved={async (card) => {
-            await updateProfile(userId, { card });
-            await refreshProfile();
-            setEditingCard(false);
             reload();
           }}
         />
@@ -472,81 +443,6 @@ export default function Profile({
         </Modal>
       )}
     </div>
-  );
-}
-
-function EditProfileModal({
-  initial,
-  onClose,
-  onSaved,
-}: {
-  initial: ProfileType;
-  onClose: () => void;
-  onSaved: (patch: {
-    bio: string;
-    avatar_url: string | null;
-    banner_url: string | null;
-    fandoms: string;
-    nickname: string;
-  }) => void;
-}) {
-  const [bannerUrl, setBannerUrl] = useState(initial.banner_url ?? "");
-  const [avatarUrl, setAvatarUrl] = useState(initial.avatar_url ?? "");
-  const [nickname, setNickname] = useState(initial.nickname);
-  const [fandoms, setFandoms] = useState(initial.fandoms);
-  const [bio, setBio] = useState(initial.bio);
-  const [error, setError] = useState<string | null>(null);
-
-  function handleSave() {
-    if (containsBlockedLanguage(nickname) || containsBlockedLanguage(fandoms) || containsBlockedLanguage(bio)) {
-      setError("That contains language that's not allowed here.");
-      return;
-    }
-    onSaved({
-      bio: bio.trim(),
-      avatar_url: avatarUrl.trim() || null,
-      banner_url: bannerUrl.trim() || null,
-      fandoms: fandoms.trim(),
-      nickname: nickname.trim(),
-    });
-  }
-
-  return (
-    <Modal title="Edit profile" onClose={onClose}>
-      <ImageField label="Banner image" value={bannerUrl} onChange={setBannerUrl} folder="profile-banners" />
-      <ImageField label="Avatar photo" value={avatarUrl} onChange={setAvatarUrl} folder="avatars" />
-      <label className="field">
-        <span>Nickname (shown instead of your username)</span>
-        <input
-          value={nickname}
-          onChange={(e) => { setNickname(e.target.value); setError(null); }}
-          placeholder={initial.username}
-          maxLength={40}
-        />
-      </label>
-      <label className="field">
-        <span>Fandoms (comma-separated)</span>
-        <input
-          value={fandoms}
-          onChange={(e) => { setFandoms(e.target.value); setError(null); }}
-          placeholder="marvel, owl house, dc"
-          maxLength={140}
-        />
-      </label>
-      <label className="field">
-        <span>Bio</span>
-        <textarea value={bio} onChange={(e) => { setBio(e.target.value); setError(null); }} maxLength={280} />
-      </label>
-      {error && <div className="auth-error">{error}</div>}
-      <div className="modal-actions">
-        <button className="btn-secondary" onClick={onClose}>
-          Cancel
-        </button>
-        <button className="btn-primary" onClick={handleSave}>
-          Save
-        </button>
-      </div>
-    </Modal>
   );
 }
 

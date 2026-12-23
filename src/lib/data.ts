@@ -986,7 +986,7 @@ export async function toggleReaction(
 // favorite characters (a user's showcase, shown on their profile)
 // ---------------------------------------------------------------------------
 
-export const MAX_FAVORITE_CHARACTERS = 9;
+export const MAX_FAVORITE_CHARACTERS = 3;
 
 export interface FavoriteCharacterRow extends FavoriteCharacter {
   character: Character;
@@ -1026,7 +1026,7 @@ export async function removeFavoriteCharacter(id: string) {
 // favorite comics
 // ---------------------------------------------------------------------------
 
-export const MAX_FAVORITE_SERIES = 9;
+export const MAX_FAVORITE_SERIES = 3;
 
 export interface FavoriteSeriesRow {
   id: string;
