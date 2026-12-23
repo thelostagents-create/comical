@@ -153,6 +153,12 @@ export default function Profile({
 
   const card = withCardDefaults(target.card);
 
+  async function toggleCardMode() {
+    await updateProfile(userId, { card: { ...card, enabled: !card.enabled } });
+    await refreshProfile();
+    reload();
+  }
+
   return (
     <div>
       {card.enabled ? (
@@ -202,35 +208,36 @@ export default function Profile({
             : undefined
         }
       >
-        <div className="stats-row" style={{ justifyContent: "center" }}>
+        <div className="stats-row" style={{ justifyContent: "center", alignItems: "center" }}>
+          {isSelf && (
+            <button
+              className="icon-btn"
+              onClick={toggleCardMode}
+              aria-label={card.enabled ? "Switch to standard profile" : "Switch to custom card"}
+              style={card.enabled ? { background: card.cardColor, borderColor: card.borderColor, color: card.textColor } : undefined}
+            >
+              <Icon name="edit" size={15} />
+            </button>
+          )}
           <div className="stat">
-            <b>{stats.seriesCount}</b>
-            <span style={card.enabled ? { color: card.accentColor } : undefined}>Series</span>
+            <b style={card.enabled ? { color: card.textColor } : undefined}>{stats.seriesCount}</b>
+            <span style={card.enabled ? { color: card.textColor } : undefined}>Series</span>
           </div>
           <div className="stat">
-            <b>{stats.readCount}</b>
-            <span style={card.enabled ? { color: card.accentColor } : undefined}>Read</span>
+            <b style={card.enabled ? { color: card.textColor } : undefined}>{stats.readCount}</b>
+            <span style={card.enabled ? { color: card.textColor } : undefined}>Read</span>
           </div>
           <div className="stat" style={{ cursor: "pointer" }} onClick={openFollowers}>
-            <b>{followerCount}</b>
-            <span style={card.enabled ? { color: card.accentColor } : undefined}>Followers</span>
+            <b style={card.enabled ? { color: card.textColor } : undefined}>{followerCount}</b>
+            <span style={card.enabled ? { color: card.textColor } : undefined}>Followers</span>
           </div>
           <div className="stat" style={{ cursor: "pointer" }} onClick={openFollowing}>
-            <b>{followingCount}</b>
-            <span style={card.enabled ? { color: card.accentColor } : undefined}>Following</span>
+            <b style={card.enabled ? { color: card.textColor } : undefined}>{followingCount}</b>
+            <span style={card.enabled ? { color: card.textColor } : undefined}>Following</span>
           </div>
         </div>
 
-        {isSelf ? (
-          <div className="row" style={{ gap: 8 }}>
-            <button className="btn-secondary" onClick={() => setEditing(true)}>
-              Edit profile
-            </button>
-            <button className="btn-secondary" onClick={() => setEditingCard(true)}>
-              Customize card
-            </button>
-          </div>
-        ) : (
+        {!isSelf && (
           <button className="btn-secondary" onClick={toggleFollow}>
             {isFollowing ? "Following" : "Follow"}
           </button>

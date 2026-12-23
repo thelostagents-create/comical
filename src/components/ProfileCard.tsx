@@ -45,7 +45,6 @@ export default function ProfileCard({
         borderRadius: 20,
         padding: 16,
         color: card.textColor,
-        boxShadow: "0 10px 30px rgba(0,0,0,0.3)",
         border: `1px solid ${card.borderColor}`,
       }}
     >
