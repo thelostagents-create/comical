@@ -104,9 +104,9 @@ readers to see their activity — a Goodreads-style tracker for comics.
   people, each tappable to open their profile.
 - **Hypercustomizable profile card** — an optional alternate profile header
   you design yourself: a custom title bar and status line, your own color
-  scheme (starts out matching the site's beige theme), three freely-renamed
-  boxes (Likes/Dislikes/Currently Reading, or anything else), and up to 3
-  gallery images. "Edit profile" on your own profile has a Standard /
+  scheme (starts out matching the site's beige theme), and three
+  freely-renamed boxes (Likes/Dislikes/Currently Reading, or anything else),
+  with a button to reset it all to the original look. "Edit profile" on your own profile has a Standard /
   Custom switch at the top; your banner, avatar, and nickname are
   shared between the two (bio and fandoms only show on Standard).
 - **Admin moderation** — admins get a delete button on *any* Fandom post
@@ -321,8 +321,7 @@ and favorite-character runs will simply stay empty for them.
   server-side. `profiles.nickname` is just a display label — the
   `@username` handle itself never changes.
 - `profiles.card` is a single jsonb blob holding the hypercustomizable
-  profile card (title, status line, 6 colors, 3 renameable boxes, up to 3
-  gallery images). Keeping it as one column rather than many lets its
+  profile card (title, status line, 6 colors, 3 renameable boxes). Keeping it as one column rather than many lets its
   shape grow later without another migration; the client merges whatever's
   stored over a set of defaults, so an older saved card never breaks on a
   newly-added (or since-removed) field.

@@ -18,7 +18,6 @@ export const DEFAULT_CARD: ProfileCard = {
   box2Body: "",
   box3Title: "Currently reading",
   box3Body: "",
-  gallery: [],
 };
 
 // The stored value is whatever was last saved, which may predate a field

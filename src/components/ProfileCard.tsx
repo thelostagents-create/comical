@@ -123,19 +123,6 @@ export default function ProfileCard({
       <div style={{ marginTop: 8 }}>
         <Box title={card.box3Title} body={card.box3Body} card={card} empty="…" />
       </div>
-
-      {card.gallery.some(Boolean) && (
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8, marginTop: 12 }}>
-          {card.gallery.filter(Boolean).slice(0, 3).map((src, i) => (
-            <img
-              key={i}
-              src={src}
-              alt=""
-              style={{ width: "100%", aspectRatio: "1", objectFit: "cover", borderRadius: 10, border: `1px solid ${card.borderColor}` }}
-            />
-          ))}
-        </div>
-      )}
     </div>
   );
 }

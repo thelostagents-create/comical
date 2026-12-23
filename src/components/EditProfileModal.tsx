@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { containsBlockedLanguage } from "../lib/contentFilter";
-import { withCardDefaults } from "../lib/profileCard";
+import { DEFAULT_CARD, withCardDefaults } from "../lib/profileCard";
 import type { Profile, ProfileCard as ProfileCardData } from "../types";
 import ImageField from "./ImageField";
 import Modal from "./Modal";
@@ -78,13 +78,6 @@ export default function EditProfileModal({
     setError(null);
   }
 
-  function setGalleryAt(i: number, url: string) {
-    const g = [...card.gallery];
-    while (g.length < 3) g.push("");
-    g[i] = url;
-    patch({ gallery: g.slice(0, 3) });
-  }
-
   async function handleSave() {
     const textFields = [
       nickname, fandoms, bio,
@@ -120,6 +113,9 @@ export default function EditProfileModal({
       {card.enabled && (
         <div style={{ width: "100%", maxWidth: 340, margin: "4px auto" }}>
           <ProfileCard profile={{ ...initial, ...details }} card={card} />
+          <button className="btn-secondary" style={{ display: "block", margin: "12px auto 0" }} onClick={() => patch({ ...DEFAULT_CARD, enabled: true })}>
+            Reset to original
+          </button>
         </div>
       )}
 
@@ -181,11 +177,6 @@ export default function EditProfileModal({
           <BoxEditor headerValue={card.box1Title} onHeader={(v) => patch({ box1Title: v })} bodyValue={card.box1Body} onBody={(v) => patch({ box1Body: v })} />
           <BoxEditor headerValue={card.box2Title} onHeader={(v) => patch({ box2Title: v })} bodyValue={card.box2Body} onBody={(v) => patch({ box2Body: v })} />
           <BoxEditor headerValue={card.box3Title} onHeader={(v) => patch({ box3Title: v })} bodyValue={card.box3Body} onBody={(v) => patch({ box3Body: v })} />
-
-          <div className="section-title" style={{ marginTop: 10 }}>Gallery (up to 3 images)</div>
-          {[0, 1, 2].map((i) => (
-            <ImageField key={i} label={`Image ${i + 1}`} value={card.gallery[i] ?? ""} onChange={(v) => setGalleryAt(i, v)} folder="profile-card" />
-          ))}
         </>
       )}
 

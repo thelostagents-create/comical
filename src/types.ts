@@ -38,8 +38,6 @@ export interface ProfileCard {
   box2Body: string;
   box3Title: string;
   box3Body: string;
-  /** Up to 3 gallery image urls. */
-  gallery: string[];
 }
 
 export interface Series {
