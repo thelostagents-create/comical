@@ -15,7 +15,6 @@ import {
   fetchLibrary,
   follow,
   getProfile,
-  getSeries,
   MAX_FAVORITE_CHARACTERS,
   MAX_FAVORITE_SERIES,
   profileStats,
@@ -55,7 +54,6 @@ export default function Profile({
   const [isFollowing, setIsFollowing] = useState(false);
   const [favorites, setFavorites] = useState<FavoriteCharacterRow[]>([]);
   const [favoriteSeries, setFavoriteSeries] = useState<FavoriteSeriesRow[]>([]);
-  const [repSeries, setRepSeries] = useState<Series | null>(null);
   const [editing, setEditing] = useState(false);
   const [editingCard, setEditingCard] = useState(false);
   const [addingFavorite, setAddingFavorite] = useState(false);
@@ -94,17 +92,6 @@ export default function Profile({
       setFavoriteSeries(await fetchFavoriteSeries(userId));
     } catch {
       setFavoriteSeries([]);
-    }
-
-    const repSeriesId = withCardDefaults(p?.card).repSeriesId;
-    if (repSeriesId) {
-      try {
-        setRepSeries(await getSeries(repSeriesId));
-      } catch {
-        setRepSeries(null);
-      }
-    } else {
-      setRepSeries(null);
     }
   }
 
@@ -170,7 +157,7 @@ export default function Profile({
     <div>
       {card.enabled ? (
         <div style={{ position: "relative" }}>
-          <ProfileCardView profile={target} card={card} repSeries={repSeries} onOpenSeries={onOpenSeries} />
+          <ProfileCardView profile={target} card={card} />
           {isSelf && (
             <button className="icon-btn profile-banner-edit" onClick={() => setEditingCard(true)} aria-label="Customize profile card">
               <Icon name="edit" size={15} />

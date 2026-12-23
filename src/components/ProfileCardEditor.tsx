@@ -1,8 +1,7 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { containsBlockedLanguage } from "../lib/contentFilter";
-import { fetchLibrary, type LibraryRow } from "../lib/data";
 import { withCardDefaults } from "../lib/profileCard";
-import type { Profile, ProfileCard as ProfileCardData, Series } from "../types";
+import type { Profile, ProfileCard as ProfileCardData } from "../types";
 import ImageField from "./ImageField";
 import Modal from "./Modal";
 import ProfileCard from "./ProfileCard";
@@ -48,13 +47,7 @@ export default function ProfileCardEditor({
   onSaved: (card: ProfileCardData) => void;
 }) {
   const [card, setCard] = useState<ProfileCardData>(withCardDefaults(profile.card));
-  const [library, setLibrary] = useState<LibraryRow[] | null>(null);
-  const [repQuery, setRepQuery] = useState("");
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    fetchLibrary(profile.id).then(setLibrary);
-  }, [profile.id]);
 
   function patch(p: Partial<ProfileCardData>) {
     setCard((prev) => ({ ...prev, ...p }));
@@ -67,12 +60,6 @@ export default function ProfileCardEditor({
     g[i] = url;
     patch({ gallery: g.slice(0, 3) });
   }
-
-  const repSeries: Series | null = library?.find((r) => r.series_id === card.repSeriesId)?.series ?? null;
-  const q = repQuery.trim().toLowerCase();
-  const repResults = (library ?? [])
-    .map((r) => r.series)
-    .filter((s) => !q || s.title.toLowerCase().includes(q));
 
   function handleSave() {
     const textFields = [
@@ -101,7 +88,7 @@ export default function ProfileCardEditor({
       </label>
 
       <div style={{ margin: "10px 0" }}>
-        <ProfileCard profile={profile} card={card} repSeries={repSeries} onOpenSeries={() => {}} />
+        <ProfileCard profile={profile} card={card} />
       </div>
 
       <label className="field">
@@ -136,35 +123,6 @@ export default function ProfileCardEditor({
       {[0, 1, 2].map((i) => (
         <ImageField key={i} label={`Image ${i + 1}`} value={card.gallery[i] ?? ""} onChange={(v) => setGalleryAt(i, v)} folder="profile-card" />
       ))}
-
-      <div className="section-title" style={{ marginTop: 10 }}>Repping (feature a series from your library)</div>
-      <label className="field">
-        <span>Search your library</span>
-        <input value={repQuery} onChange={(e) => setRepQuery(e.target.value)} placeholder="Saga, Batman, Monstress…" />
-      </label>
-      {card.repSeriesId && (
-        <button className="btn-secondary" style={{ marginBottom: 8 }} onClick={() => patch({ repSeriesId: null })}>
-          Clear ({repSeries?.title ?? "selected"})
-        </button>
-      )}
-      {library !== null && repResults.length > 0 && (
-        <div className="card" style={{ marginTop: -6 }}>
-          {repResults.slice(0, 6).map((s) => (
-            <div className="user-row" key={s.id} onClick={() => patch({ repSeriesId: s.id })}>
-              {s.cover_url ? (
-                <img className="cover" style={{ width: 40, height: 56 }} src={s.cover_url} alt="" loading="lazy" />
-              ) : (
-                <div className="cover" style={{ width: 40, height: 56 }}>{s.title.slice(0, 2).toUpperCase()}</div>
-              )}
-              <div className="name">{s.title}</div>
-              {s.id === card.repSeriesId && <span className="sub">selected</span>}
-            </div>
-          ))}
-        </div>
-      )}
-      {library !== null && library.length === 0 && (
-        <div className="empty">Add a comic to your library first to rep it here.</div>
-      )}
 
       {error && <div className="auth-error">{error}</div>}
       <div className="modal-actions">

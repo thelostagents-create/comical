@@ -1,15 +1,17 @@
 import type { ProfileCard } from "../types";
 
+// Starts out matching the site's own beige/cream light theme rather than
+// an unrelated palette, so an untouched card doesn't clash on arrival.
 export const DEFAULT_CARD: ProfileCard = {
   enabled: false,
   title: "",
   blurb: "",
-  bgColor: "#231a3d",
-  cardColor: "#342a54",
-  accentColor: "#b892ff",
-  textColor: "#ece6ff",
-  nameColor: "#ffffff",
-  borderColor: "#b892ff",
+  bgColor: "#f7f0e4",
+  cardColor: "#fffbf3",
+  accentColor: "#b4783f",
+  textColor: "#3a2e26",
+  nameColor: "#2a1f18",
+  borderColor: "#e3d5bb",
   box1Title: "Likes",
   box1Body: "",
   box2Title: "Dislikes",
@@ -17,7 +19,6 @@ export const DEFAULT_CARD: ProfileCard = {
   box3Title: "Currently reading",
   box3Body: "",
   gallery: [],
-  repSeriesId: null,
 };
 
 // The stored value is whatever was last saved, which may predate a field

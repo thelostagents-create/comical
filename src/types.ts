@@ -40,8 +40,6 @@ export interface ProfileCard {
   box3Body: string;
   /** Up to 3 gallery image urls. */
   gallery: string[];
-  /** A series from the user's own library they want to feature. */
-  repSeriesId: string | null;
 }
 
 export interface Series {

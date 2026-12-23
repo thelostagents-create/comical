@@ -1,4 +1,4 @@
-import type { Profile, ProfileCard as ProfileCardData, Series } from "../types";
+import type { Profile, ProfileCard as ProfileCardData } from "../types";
 
 /** A bordered box with a custom, user-renamed heading. */
 function Box({
@@ -32,13 +32,9 @@ function Box({
 export default function ProfileCard({
   profile,
   card,
-  repSeries,
-  onOpenSeries,
 }: {
   profile: Profile;
   card: ProfileCardData;
-  repSeries: Series | null;
-  onOpenSeries: (seriesId: string) => void;
 }) {
   const name = profile.nickname.trim() || profile.username;
 
@@ -145,37 +141,6 @@ export default function ProfileCard({
             />
           ))}
         </div>
-      )}
-
-      {repSeries && (
-        <button
-          onClick={() => onOpenSeries(repSeries.id)}
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 8,
-            width: "100%",
-            marginTop: 10,
-            background: card.cardColor,
-            border: `1px solid ${card.borderColor}`,
-            borderRadius: 12,
-            padding: "7px 10px",
-            color: card.textColor,
-            textAlign: "left",
-            cursor: "pointer",
-          }}
-        >
-          <span style={{ width: 26, height: 36, borderRadius: 6, overflow: "hidden", flex: "0 0 auto", background: card.bgColor }}>
-            {repSeries.cover_url && (
-              <img src={repSeries.cover_url} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-            )}
-          </span>
-          <span style={{ flex: 1, minWidth: 0 }}>
-            <span style={{ fontSize: 10, opacity: 0.65, display: "block" }}>repping</span>
-            <b style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", display: "block", fontSize: 13 }}>{repSeries.title}</b>
-          </span>
-          <span style={{ color: card.accentColor, fontWeight: 700, fontSize: 12 }}>View →</span>
-        </button>
       )}
     </div>
   );
