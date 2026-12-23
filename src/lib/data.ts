@@ -10,6 +10,7 @@ import type {
   LibraryEntry,
   LibraryStatus,
   Profile,
+  ProfileCard,
   Rating,
   RatingTargetType,
   Read,
@@ -452,6 +453,7 @@ export async function updateProfile(
     banner_url?: string | null;
     fandoms?: string;
     nickname?: string;
+    card?: ProfileCard;
   },
 ) {
   const { error } = await db().from("profiles").update(patch).eq("id", userId);
@@ -479,6 +481,26 @@ export async function fetchFollowing(userId: string): Promise<Follow[]> {
 
 export async function fetchFollowers(userId: string): Promise<Follow[]> {
   const { data, error } = await db().from("follows").select("*").eq("followee_id", userId);
+  if (error) throw error;
+  return data ?? [];
+}
+
+// Profile rows for a user's followers/following, for the clickable lists on
+// a profile — fetched as its own batch query (not a PostgREST embed) since
+// follows has two FKs into profiles and this avoids depending on Postgres's
+// auto-generated constraint names.
+export async function fetchFollowerProfiles(userId: string): Promise<Profile[]> {
+  const followers = await fetchFollowers(userId);
+  if (followers.length === 0) return [];
+  const { data, error } = await db().from("profiles").select("*").in("id", followers.map((f) => f.follower_id));
+  if (error) throw error;
+  return data ?? [];
+}
+
+export async function fetchFollowingProfiles(userId: string): Promise<Profile[]> {
+  const following = await fetchFollowing(userId);
+  if (following.length === 0) return [];
+  const { data, error } = await db().from("profiles").select("*").in("id", following.map((f) => f.followee_id));
   if (error) throw error;
   return data ?? [];
 }

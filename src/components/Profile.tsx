@@ -8,11 +8,14 @@ import {
   fetchCharacterRuns,
   fetchFavoriteCharacters,
   fetchFavoriteSeries,
+  fetchFollowerProfiles,
   fetchFollowers,
   fetchFollowing,
+  fetchFollowingProfiles,
   fetchLibrary,
   follow,
   getProfile,
+  getSeries,
   MAX_FAVORITE_CHARACTERS,
   MAX_FAVORITE_SERIES,
   profileStats,
@@ -25,15 +28,19 @@ import {
   type FavoriteSeriesRow,
   type LibraryRow,
 } from "../lib/data";
+import { withCardDefaults } from "../lib/profileCard";
 import type { Character, Profile as ProfileType, Series } from "../types";
 import { Icon } from "./Icons";
 import ImageField from "./ImageField";
 import Modal from "./Modal";
+import ProfileCardView from "./ProfileCard";
+import ProfileCardEditor from "./ProfileCardEditor";
 
 export default function Profile({
   userId,
   isSelf,
   onOpenSeries,
+  onOpenProfile,
 }: {
   userId: string;
   isSelf: boolean;
@@ -48,12 +55,16 @@ export default function Profile({
   const [isFollowing, setIsFollowing] = useState(false);
   const [favorites, setFavorites] = useState<FavoriteCharacterRow[]>([]);
   const [favoriteSeries, setFavoriteSeries] = useState<FavoriteSeriesRow[]>([]);
+  const [repSeries, setRepSeries] = useState<Series | null>(null);
   const [editing, setEditing] = useState(false);
+  const [editingCard, setEditingCard] = useState(false);
   const [addingFavorite, setAddingFavorite] = useState(false);
   const [addingFavoriteSeries, setAddingFavoriteSeries] = useState(false);
   const [openFavorite, setOpenFavorite] = useState<FavoriteCharacterRow | null>(null);
   const [favoriteRuns, setFavoriteRuns] = useState<LibraryRow[] | null>(null);
   const [runsPage, setRunsPage] = useState(0);
+  const [followerList, setFollowerList] = useState<ProfileType[] | null>(null);
+  const [followingList, setFollowingList] = useState<ProfileType[] | null>(null);
 
   async function reload() {
     const [p, s, followers, following] = await Promise.all([
@@ -79,6 +90,17 @@ export default function Profile({
       setFavoriteSeries(await fetchFavoriteSeries(userId));
     } catch {
       setFavoriteSeries([]);
+    }
+
+    const repSeriesId = withCardDefaults(p?.card).repSeriesId;
+    if (repSeriesId) {
+      try {
+        setRepSeries(await getSeries(repSeriesId));
+      } catch {
+        setRepSeries(null);
+      }
+    } else {
+      setRepSeries(null);
     }
   }
 
@@ -118,10 +140,40 @@ export default function Profile({
     setFavoriteRuns(await fetchCharacterRuns(userId, fav.character, library));
   }
 
+  async function openFollowers() {
+    setFollowerList(null);
+    setFollowingList(null);
+    setFollowerList(await fetchFollowerProfiles(userId));
+  }
+
+  async function openFollowing() {
+    setFollowerList(null);
+    setFollowingList(null);
+    setFollowingList(await fetchFollowingProfiles(userId));
+  }
+
+  function goToProfile(id: string) {
+    setFollowerList(null);
+    setFollowingList(null);
+    onOpenProfile(id);
+  }
+
   if (!target) return <div className="empty">Loading…</div>;
+
+  const card = withCardDefaults(target.card);
 
   return (
     <div>
+      {card.enabled ? (
+        <div style={{ position: "relative" }}>
+          <ProfileCardView profile={target} card={card} repSeries={repSeries} onOpenSeries={onOpenSeries} />
+          {isSelf && (
+            <button className="icon-btn profile-banner-edit" onClick={() => setEditingCard(true)} aria-label="Customize profile card">
+              <Icon name="edit" size={15} />
+            </button>
+          )}
+        </div>
+      ) : (
       <div className="profile-header">
         <div className="profile-banner">
           {target.banner_url ? (
@@ -149,6 +201,7 @@ export default function Profile({
           {target.bio && <div className="sub" style={{ marginTop: 5 }}>{target.bio}</div>}
         </div>
       </div>
+      )}
 
       <div className="card">
         <div className="stats-row" style={{ justifyContent: "center" }}>
@@ -160,20 +213,25 @@ export default function Profile({
             <b>{stats.readCount}</b>
             <span>Read</span>
           </div>
-          <div className="stat">
+          <div className="stat" style={{ cursor: "pointer" }} onClick={openFollowers}>
             <b>{followerCount}</b>
             <span>Followers</span>
           </div>
-          <div className="stat">
+          <div className="stat" style={{ cursor: "pointer" }} onClick={openFollowing}>
             <b>{followingCount}</b>
             <span>Following</span>
           </div>
         </div>
 
         {isSelf ? (
-          <button className="btn-secondary" onClick={() => setEditing(true)}>
-            Edit profile
-          </button>
+          <div className="row" style={{ gap: 8 }}>
+            <button className="btn-secondary" onClick={() => setEditing(true)}>
+              Edit profile
+            </button>
+            <button className="btn-secondary" onClick={() => setEditingCard(true)}>
+              Customize card
+            </button>
+          </div>
         ) : (
           <button className="btn-secondary" onClick={toggleFollow}>
             {isFollowing ? "Following" : "Follow"}
@@ -284,6 +342,53 @@ export default function Profile({
             reload();
           }}
         />
+      )}
+
+      {editingCard && (
+        <ProfileCardEditor
+          profile={target}
+          onClose={() => setEditingCard(false)}
+          onSaved={async (card) => {
+            await updateProfile(userId, { card });
+            await refreshProfile();
+            setEditingCard(false);
+            reload();
+          }}
+        />
+      )}
+
+      {followerList !== null && (
+        <Modal title="Followers" onClose={() => setFollowerList(null)}>
+          {followerList.length === 0 && <div className="empty">No followers yet.</div>}
+          {followerList.map((p) => (
+            <div className="user-row" key={p.id} onClick={() => goToProfile(p.id)}>
+              {p.avatar_url ? (
+                <img className="avatar" src={p.avatar_url} alt="" loading="lazy" />
+              ) : (
+                <div className="avatar">{p.username.slice(0, 2).toUpperCase()}</div>
+              )}
+              <div className="name">{p.nickname.trim() || p.username}</div>
+              <span className="sub">@{p.username}</span>
+            </div>
+          ))}
+        </Modal>
+      )}
+
+      {followingList !== null && (
+        <Modal title="Following" onClose={() => setFollowingList(null)}>
+          {followingList.length === 0 && <div className="empty">Not following anyone yet.</div>}
+          {followingList.map((p) => (
+            <div className="user-row" key={p.id} onClick={() => goToProfile(p.id)}>
+              {p.avatar_url ? (
+                <img className="avatar" src={p.avatar_url} alt="" loading="lazy" />
+              ) : (
+                <div className="avatar">{p.username.slice(0, 2).toUpperCase()}</div>
+              )}
+              <div className="name">{p.nickname.trim() || p.username}</div>
+              <span className="sub">@{p.username}</span>
+            </div>
+          ))}
+        </Modal>
       )}
 
       {addingFavorite && me && (

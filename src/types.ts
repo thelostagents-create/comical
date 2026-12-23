@@ -13,7 +13,37 @@ export interface Profile {
   is_admin: boolean;
   is_muted: boolean;
   is_banned: boolean;
+  card: Partial<ProfileCard> | null;
   created_at: string;
+}
+
+/**
+ * A hypercustomizable profile card a user can turn on in place of the
+ * standard profile header. Banner/avatar/bio/nickname/username still come
+ * from the main profile row — this is only the cosmetic, freeform part.
+ */
+export interface ProfileCard {
+  enabled: boolean;
+  title: string;
+  blurb: string;
+  bgColor: string;
+  cardColor: string;
+  accentColor: string;
+  textColor: string;
+  nameColor: string;
+  borderColor: string;
+  box1Title: string;
+  box1Body: string;
+  box2Title: string;
+  box2Body: string;
+  box3Title: string;
+  box3Body: string;
+  box4Title: string;
+  box4Body: string;
+  /** Up to 3 gallery image urls. */
+  gallery: string[];
+  /** A series from the user's own library they want to feature. */
+  repSeriesId: string | null;
 }
 
 export interface Series {

@@ -99,7 +99,16 @@ readers to see their activity — a Goodreads-style tracker for comics.
   line, all editable from your own profile.
 - **Social** — find and follow other readers from the Feed tab, browse
   their stats, and see what people you follow are reading and rating. A
-  series page shows just the reader count, not who they are.
+  series page shows just the reader count, not who they are. The follower
+  and following counts on a profile are clickable and open a list of those
+  people, each tappable to open their profile.
+- **Hypercustomizable profile card** — an optional alternate profile header
+  you design yourself: a custom title bar and status line, your own color
+  scheme, up to four freely-renamed boxes (Likes/Dislikes, Currently
+  Reading, or anything else), up to 3 gallery images, and a "repping" strip
+  that features one series from your library. Turn it on from "Customize
+  card" on your own profile; your banner, avatar, username, and bio still
+  come from your regular profile.
 - **Admin moderation** — admins get a delete button on *any* Fandom post
   (not just their own), right on the Fandom board itself. A shield icon in
   the top bar (visible only to admins) opens a separate panel to mute
@@ -214,7 +223,9 @@ This app requires a Supabase project — there's no local/offline mode.
    restrictive insert policy capping Fandom posts/replies at 5 per
    rolling 60 seconds, per person), then
    `supabase/migrations/0014_series_start_year.sql` (adds `start_year` to
-   `series`).
+   `series`), then `supabase/migrations/0015_profile_card.sql` (adds a
+   `card` jsonb column to `profiles`, for the hypercustomizable profile
+   card).
 3. **To use the admin panel**, make yourself an admin once via the SQL
    editor (there's no in-app way to grant the first admin):
    ```sql
@@ -306,6 +317,12 @@ and favorite-character runs will simply stay empty for them.
   `set_user_moderation` RPC, which re-checks the caller is an admin
   server-side. `profiles.nickname` is just a display label — the
   `@username` handle itself never changes.
+- `profiles.card` is a single jsonb blob holding the hypercustomizable
+  profile card (title, status line, 6 colors, 4 renameable boxes, up to 3
+  gallery images, and a `repSeriesId`). Keeping it as one column rather
+  than many lets its shape grow later without another migration; the
+  client merges whatever's stored over a set of defaults, so an older
+  saved card never breaks on a newly-added field.
 
 ## Notes
 
