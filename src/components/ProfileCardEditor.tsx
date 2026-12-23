@@ -80,7 +80,6 @@ export default function ProfileCardEditor({
       card.box1Title, card.box1Body,
       card.box2Title, card.box2Body,
       card.box3Title, card.box3Body,
-      card.box4Title, card.box4Body,
     ];
     if (textFields.some((t) => containsBlockedLanguage(t))) {
       setError("That contains language that's not allowed here.");
@@ -132,7 +131,6 @@ export default function ProfileCardEditor({
       <BoxEditor headerValue={card.box1Title} onHeader={(v) => patch({ box1Title: v })} bodyValue={card.box1Body} onBody={(v) => patch({ box1Body: v })} />
       <BoxEditor headerValue={card.box2Title} onHeader={(v) => patch({ box2Title: v })} bodyValue={card.box2Body} onBody={(v) => patch({ box2Body: v })} />
       <BoxEditor headerValue={card.box3Title} onHeader={(v) => patch({ box3Title: v })} bodyValue={card.box3Body} onBody={(v) => patch({ box3Body: v })} />
-      <BoxEditor headerValue={card.box4Title} onHeader={(v) => patch({ box4Title: v })} bodyValue={card.box4Body} onBody={(v) => patch({ box4Body: v })} />
 
       <div className="section-title" style={{ marginTop: 10 }}>Gallery (up to 3 images)</div>
       {[0, 1, 2].map((i) => (

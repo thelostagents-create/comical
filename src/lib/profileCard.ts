@@ -16,8 +16,6 @@ export const DEFAULT_CARD: ProfileCard = {
   box2Body: "",
   box3Title: "Currently reading",
   box3Body: "",
-  box4Title: "Looking for",
-  box4Body: "",
   gallery: [],
   repSeriesId: null,
 };

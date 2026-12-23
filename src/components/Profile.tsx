@@ -203,23 +203,30 @@ export default function Profile({
       </div>
       )}
 
-      <div className="card">
+      <div
+        className="card"
+        style={
+          card.enabled
+            ? { background: card.cardColor, border: `1px solid ${card.borderColor}`, color: card.textColor, maxWidth: 340, margin: "0 auto 14px" }
+            : undefined
+        }
+      >
         <div className="stats-row" style={{ justifyContent: "center" }}>
           <div className="stat">
             <b>{stats.seriesCount}</b>
-            <span>Series</span>
+            <span style={card.enabled ? { color: card.accentColor } : undefined}>Series</span>
           </div>
           <div className="stat">
             <b>{stats.readCount}</b>
-            <span>Read</span>
+            <span style={card.enabled ? { color: card.accentColor } : undefined}>Read</span>
           </div>
           <div className="stat" style={{ cursor: "pointer" }} onClick={openFollowers}>
             <b>{followerCount}</b>
-            <span>Followers</span>
+            <span style={card.enabled ? { color: card.accentColor } : undefined}>Followers</span>
           </div>
           <div className="stat" style={{ cursor: "pointer" }} onClick={openFollowing}>
             <b>{followingCount}</b>
-            <span>Following</span>
+            <span style={card.enabled ? { color: card.accentColor } : undefined}>Following</span>
           </div>
         </div>
 
