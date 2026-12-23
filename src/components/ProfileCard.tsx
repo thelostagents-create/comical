@@ -81,39 +81,39 @@ export default function ProfileCard({
         </div>
       )}
 
-      <div style={{ display: "flex", gap: 12, alignItems: "stretch" }}>
-        <div style={{ flex: "0 0 auto", width: 96, display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center" }}>
-          {profile.avatar_url ? (
-            <img
-              src={profile.avatar_url}
-              alt=""
-              style={{ width: 88, height: 88, borderRadius: 16, objectFit: "cover", border: `2px solid ${card.accentColor}` }}
-            />
-          ) : (
-            <div
-              style={{
-                width: 88,
-                height: 88,
-                borderRadius: 16,
-                border: `2px solid ${card.accentColor}`,
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                fontWeight: 700,
-              }}
-            >
-              {profile.username.slice(0, 2).toUpperCase()}
-            </div>
-          )}
-          <div style={{ width: "100%", fontWeight: 700, marginTop: 6, color: card.nameColor, fontSize: 13, lineHeight: 1.3, overflowWrap: "anywhere" }}>
-            @{profile.username}
+      <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
+        {profile.avatar_url ? (
+          <img
+            src={profile.avatar_url}
+            alt=""
+            style={{ width: 100, height: 100, flex: "0 0 auto", borderRadius: 18, objectFit: "cover", border: `2px solid ${card.accentColor}` }}
+          />
+        ) : (
+          <div
+            style={{
+              width: 100,
+              height: 100,
+              flex: "0 0 auto",
+              borderRadius: 18,
+              border: `2px solid ${card.accentColor}`,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              fontWeight: 700,
+              fontSize: 24,
+            }}
+          >
+            {profile.username.slice(0, 2).toUpperCase()}
           </div>
-        </div>
-        <div style={{ position: "relative", flex: 1, minWidth: 0, borderRadius: 14, overflow: "hidden", background: card.cardColor }}>
+        )}
+        <div style={{ position: "relative", flex: 1, minWidth: 0, height: 110, borderRadius: 14, overflow: "hidden", background: card.cardColor }}>
           {profile.banner_url && (
             <img src={profile.banner_url} alt="" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} />
           )}
         </div>
+      </div>
+      <div style={{ fontWeight: 700, marginTop: 8, color: card.nameColor, fontSize: 17, lineHeight: 1.25, overflowWrap: "anywhere" }}>
+        @{profile.username}
       </div>
 
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: 12 }}>
