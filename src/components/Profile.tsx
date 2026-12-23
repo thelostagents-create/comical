@@ -156,7 +156,7 @@ export default function Profile({
   return (
     <div>
       {card.enabled ? (
-        <div style={{ position: "relative" }}>
+        <div style={{ position: "relative", marginBottom: 14 }}>
           <ProfileCardView profile={target} card={card} />
           {isSelf && (
             <button className="icon-btn profile-banner-edit" onClick={() => setEditingCard(true)} aria-label="Customize profile card">
@@ -198,7 +198,7 @@ export default function Profile({
         className="card"
         style={
           card.enabled
-            ? { background: card.cardColor, border: `1px solid ${card.borderColor}`, color: card.textColor, maxWidth: 340, margin: "0 auto 14px" }
+            ? { background: card.cardColor, border: `1px solid ${card.borderColor}`, color: card.textColor }
             : undefined
         }
       >

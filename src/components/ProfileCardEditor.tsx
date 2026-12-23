@@ -87,7 +87,7 @@ export default function ProfileCardEditor({
         <span>Show this custom card instead of the standard profile header</span>
       </label>
 
-      <div style={{ margin: "10px 0" }}>
+      <div style={{ margin: "10px 0", maxWidth: 340 }}>
         <ProfileCard profile={profile} card={card} />
       </div>
 
