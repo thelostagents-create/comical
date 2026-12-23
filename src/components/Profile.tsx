@@ -67,8 +67,12 @@ export default function Profile({
   const [followingList, setFollowingList] = useState<ProfileType[] | null>(null);
 
   async function reload() {
+    // Always fetched fresh (even for your own profile) rather than reusing
+    // `me` from useAuth — `me` can be a stale closure right after a save
+    // (refreshProfile() updates auth state on its own render cycle, which
+    // hasn't happened yet when reload() runs immediately afterward).
     const [p, s, followers, following] = await Promise.all([
-      isSelf ? Promise.resolve(me) : getProfile(userId),
+      getProfile(userId),
       profileStats(userId),
       fetchFollowers(userId),
       fetchFollowing(userId),
