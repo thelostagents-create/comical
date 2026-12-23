@@ -145,10 +145,12 @@ export default function EditProfileModal({
           />
         </label>
       )}
-      <label className="field">
-        <span>Bio</span>
-        <textarea value={bio} onChange={(e) => { setBio(e.target.value); setError(null); }} maxLength={280} />
-      </label>
+      {!card.enabled && (
+        <label className="field">
+          <span>Bio</span>
+          <textarea value={bio} onChange={(e) => { setBio(e.target.value); setError(null); }} maxLength={280} />
+        </label>
+      )}
 
       {card.enabled && (
         <>

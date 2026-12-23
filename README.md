@@ -107,8 +107,8 @@ readers to see their activity — a Goodreads-style tracker for comics.
   scheme (starts out matching the site's beige theme), three freely-renamed
   boxes (Likes/Dislikes/Currently Reading, or anything else), and up to 3
   gallery images. "Edit profile" on your own profile has a Standard /
-  Custom switch at the top; your banner, avatar, nickname, and bio are
-  shared between the two.
+  Custom switch at the top; your banner, avatar, and nickname are
+  shared between the two (bio and fandoms only show on Standard).
 - **Admin moderation** — admins get a delete button on *any* Fandom post
   (not just their own), right on the Fandom board itself. A shield icon in
   the top bar (visible only to admins) opens a separate panel to mute
