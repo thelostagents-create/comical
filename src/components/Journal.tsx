@@ -18,6 +18,7 @@ import { timeAgo } from "../lib/format";
 import type { Character, Profile, Series } from "../types";
 import EditCharacterImageModal from "./EditCharacterImageModal";
 import { Icon } from "./Icons";
+import JournalVisibility from "./JournalVisibility";
 import ImageField from "./ImageField";
 import Modal from "./Modal";
 import RatingStars from "./RatingStars";
@@ -123,6 +124,8 @@ export default function Journal({
           {isSelf ? "My Journal" : `${owner!.nickname.trim() || owner!.username}'s Journal`}
         </div>
       </div>
+
+      {isSelf && <JournalVisibility journal="comics" />}
 
       <div className="card journal-header">
         <div className="journal-cover">

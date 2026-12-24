@@ -14,6 +14,7 @@ import {
 } from "../lib/watch";
 import type { Profile } from "../types";
 import { Icon } from "./Icons";
+import JournalVisibility from "./JournalVisibility";
 import { CoverModal } from "./Journal";
 import RatingStars from "./RatingStars";
 import WatchCover from "./WatchCover";
@@ -121,6 +122,8 @@ export default function TvJournal({
       </div>
 
       {error && <div className="auth-error">{error}</div>}
+
+      {isSelf && <JournalVisibility journal="tv" />}
 
       <div className="card journal-header">
         {/* Narrower on small phones, so long minute totals fit beside it. */}
