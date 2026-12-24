@@ -7,7 +7,7 @@ import {
   fetchEpisodeHistory,
   fetchTitleInfo,
   fetchWatchList,
-  timesWatched,
+  plays,
   updateWatchTitle,
   type EpisodeRead,
   type WatchRow,
@@ -24,13 +24,6 @@ const TOP_SHOWS = 6;
 const NOTE = { fontSize: 12, color: "var(--text-dim)", margin: "8px 0 0" };
 
 const message = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong.");
-
-// How many times a title's running time counts. For a show that is episodes:
-// the ticked ones, or every episode for each time through, whichever is more.
-function plays(r: WatchRow) {
-  const times = timesWatched(r);
-  return r.kind === "tv" ? Math.max(r.watchedCount, times * (r.episode_count ?? 0)) : times;
-}
 
 function Stat({ value, label }: { value: number | string; label: string }) {
   return (

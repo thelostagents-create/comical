@@ -51,9 +51,18 @@ export function episodeMinutes(title: WatchTitle) {
   return title.kind === "tv" && listed > 120 && title.episode_count ? listed / title.episode_count : listed;
 }
 
-// Anything marked Watched counts as once, without having to press +.
+// Every title starts at 1.
 export function timesWatched(title: WatchTitle) {
-  return Math.max(title.times_watched ?? 0, title.status === "completed" ? 1 : 0);
+  return Math.max(title.times_watched ?? 1, 1);
+}
+
+// How many movies or episodes to count. The starting 1 adds nothing by itself:
+// it takes marking Watched, or going past 1. A show also counts ticked episodes,
+// or every episode for each time through, whichever is more.
+export function plays(title: WatchRow) {
+  const times = timesWatched(title);
+  const full = title.status === "completed" || times > 1 ? times : 0;
+  return title.kind === "tv" ? Math.max(title.watchedCount, full * (title.episode_count ?? 0)) : full;
 }
 
 function db() {

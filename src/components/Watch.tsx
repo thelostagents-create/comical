@@ -341,7 +341,7 @@ function TitleDetail({ titleId, onBack }: { titleId: string; onBack: () => void 
               <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
                 <button
                   className="icon-btn"
-                  disabled={timesWatched(title) <= (title.status === "completed" ? 1 : 0)}
+                  disabled={timesWatched(title) <= 1}
                   onClick={() => setTimesWatched(timesWatched(title) - 1)}
                   aria-label="Watched one time fewer"
                 >
