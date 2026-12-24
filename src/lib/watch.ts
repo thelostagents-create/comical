@@ -44,6 +44,13 @@ export interface WatchTitle {
 
 export type WatchRow = WatchTitle & { watchedCount: number };
 
+// Minutes for one movie or episode. For a miniseries OMDb often lists the whole
+// series (WandaVision: 350), so a show "episode" over two hours is that total.
+export function episodeMinutes(title: WatchTitle) {
+  const listed = title.runtime_minutes ?? 0;
+  return title.kind === "tv" && listed > 120 && title.episode_count ? listed / title.episode_count : listed;
+}
+
 // Anything marked Watched counts as once, without having to press +.
 export function timesWatched(title: WatchTitle) {
   return Math.max(title.times_watched ?? 0, title.status === "completed" ? 1 : 0);

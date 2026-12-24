@@ -3,6 +3,7 @@ import { useAuth } from "../auth";
 import { timeAgo } from "../lib/format";
 import { getJournalCover, setJournalCover } from "../lib/journalPrefs";
 import {
+  episodeMinutes,
   fetchEpisodeHistory,
   fetchTitleInfo,
   fetchWatchList,
@@ -96,7 +97,7 @@ export default function TvJournal({ onBack, onOpen }: { onBack: () => void; onOp
   const topShows = shows.filter((r) => r.watchedCount > 0).sort((a, b) => b.watchedCount - a.watchedCount).slice(0, TOP_SHOWS);
   const count = (value: number) => (rows ? value : "–");
   const watchedEpisodes = all.reduce((sum, r) => sum + r.watchedCount, 0);
-  const minutes = all.reduce((sum, r) => sum + plays(r) * (r.runtime_minutes ?? 0), 0);
+  const minutes = Math.round(all.reduce((sum, r) => sum + plays(r) * episodeMinutes(r), 0));
   // A total with titles still to be looked up would read as too low.
   const waiting = !rows || all.some((r) => plays(r) > 0 && r.runtime_minutes == null);
   const unlisted = all.filter((r) => plays(r) > 0 && r.runtime_minutes === 0).length;
@@ -146,7 +147,7 @@ export default function TvJournal({ onBack, onOpen }: { onBack: () => void; onOp
       <div className="card">
         <div className="stats-row" style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 16, margin: 0 }}>
           <Stat value={count(watchedEpisodes)} label="Episodes" />
-          <Stat value={waiting ? "–" : Math.round(minutes / 60).toLocaleString()} label="Hours" />
+          <Stat value={waiting ? "–" : (minutes / 60).toLocaleString(undefined, { maximumFractionDigits: 1 })} label="Hours" />
           <Stat value={rows ? average : "–"} label="Avg rating" />
         </div>
       </div>
