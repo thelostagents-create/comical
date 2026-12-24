@@ -180,7 +180,7 @@ export default function EditProfileModal({
           </div>
           <div style={{ display: "flex", gap: 10 }}>
             <HexField label="Border" value={card.borderColor} onChange={(v) => patch({ borderColor: v })} />
-            <div style={{ flex: 1 }} />
+            <HexField label="Top text" value={card.titleColor ?? card.cardColor} onChange={(v) => patch({ titleColor: v })} />
           </div>
 
           <div className="section-title" style={{ marginTop: 10 }}>Box (rename the header)</div>

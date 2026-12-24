@@ -11,6 +11,8 @@ export const DEFAULT_CARD: ProfileCard = {
   accentColor: "#b4783f",
   textColor: "#3a2e26",
   borderColor: "#e3d5bb",
+  // Listed so that "Reset to original" clears it.
+  titleColor: undefined,
   box3Title: "Currently reading",
   box3Body: "",
 };

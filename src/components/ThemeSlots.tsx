@@ -8,6 +8,7 @@ const colorsOf = (card: ThemeColors): ThemeColors => ({
   accentColor: card.accentColor,
   textColor: card.textColor,
   borderColor: card.borderColor,
+  titleColor: card.titleColor,
 });
 
 // Three places to keep a set of card colors and switch back to it later.

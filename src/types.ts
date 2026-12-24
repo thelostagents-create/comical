@@ -36,6 +36,8 @@ export interface ProfileCard {
   accentColor: string;
   textColor: string;
   borderColor: string;
+  // The header's text. Unset means it follows the box color.
+  titleColor?: string;
   box3Title: string;
   box3Body: string;
   // Not card styling, but kept here so it needs no column of its own.
@@ -45,7 +47,7 @@ export interface ProfileCard {
   journalNames?: { comics?: string; tv?: string };
 }
 
-export type ThemeColors = Pick<ProfileCard, "bgColor" | "cardColor" | "accentColor" | "textColor" | "borderColor">;
+export type ThemeColors = Pick<ProfileCard, "bgColor" | "cardColor" | "accentColor" | "textColor" | "borderColor" | "titleColor">;
 
 export interface FavoriteTvPick {
   id: string;
