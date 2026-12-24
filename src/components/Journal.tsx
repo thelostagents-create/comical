@@ -18,6 +18,7 @@ import { timeAgo } from "../lib/format";
 import type { Character, Profile, Series } from "../types";
 import EditCharacterImageModal from "./EditCharacterImageModal";
 import { Icon } from "./Icons";
+import JournalTitle from "./JournalTitle";
 import JournalVisibility from "./JournalVisibility";
 import ImageField from "./ImageField";
 import Modal from "./Modal";
@@ -120,9 +121,7 @@ export default function Journal({
         <button className="back" onClick={onBack} aria-label="Back">
           <Icon name="back" />
         </button>
-        <div className="page-title" style={{ margin: 0 }}>
-          {isSelf ? "My Journal" : `${owner!.nickname.trim() || owner!.username}'s Journal`}
-        </div>
+        <JournalTitle journal="comics" owner={owner} />
       </div>
 
       {isSelf && <JournalVisibility journal="comics" />}

@@ -18,6 +18,7 @@ import {
 import type { Profile } from "../types";
 import { fetchShow } from "../lib/tvmaze";
 import { Icon } from "./Icons";
+import JournalTitle from "./JournalTitle";
 import JournalVisibility from "./JournalVisibility";
 import { CoverModal } from "./Journal";
 import RatingStars from "./RatingStars";
@@ -139,9 +140,7 @@ export default function TvJournal({
         <button className="back" onClick={onBack} aria-label="Back">
           <Icon name="back" />
         </button>
-        <div className="page-title" style={{ margin: 0 }}>
-          {isSelf ? "TV Journal" : `${owner!.nickname.trim() || owner!.username}'s TV Journal`}
-        </div>
+        <JournalTitle journal="tv" owner={owner} />
       </div>
 
       {error && <div className="auth-error">{error}</div>}

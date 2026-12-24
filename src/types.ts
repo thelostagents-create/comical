@@ -41,6 +41,8 @@ export interface ProfileCard {
   // Not card styling, but kept here so it needs no column of its own.
   favoriteTv?: FavoriteTvPick[];
   savedThemes?: (ThemeColors | null)[];
+  // What the owner calls their journals; blank means the usual name.
+  journalNames?: { comics?: string; tv?: string };
 }
 
 export type ThemeColors = Pick<ProfileCard, "bgColor" | "cardColor" | "accentColor" | "textColor" | "borderColor">;

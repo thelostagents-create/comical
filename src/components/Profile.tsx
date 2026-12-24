@@ -129,8 +129,8 @@ export default function Profile({
   // Yours are always listed; other people's only if they're shared.
   const journals = (
     [
-      { kind: "comics", label: "Comic Journal", shared: target.comic_journal_public },
-      { kind: "tv", label: "TV Journal", shared: target.tv_journal_public },
+      { kind: "comics", label: target.card?.journalNames?.comics?.trim() || "Comic Journal", shared: target.comic_journal_public },
+      { kind: "tv", label: target.card?.journalNames?.tv?.trim() || "TV Journal", shared: target.tv_journal_public },
     ] as const
   ).filter((journal) => isSelf || journal.shared === true);
 
@@ -198,7 +198,7 @@ export default function Profile({
           </button>
         ) : (
           // The same look on every card, whatever colors its owner picked.
-          <button className="btn-primary follow-button" onClick={toggleFollow}>
+          <button className="follow-button" onClick={toggleFollow}>
             {isFollowing ? "Following" : "Follow"}
           </button>
         )}

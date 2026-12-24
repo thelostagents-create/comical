@@ -261,14 +261,18 @@ h3 {
   opacity: 0.4;
 }
 
-/* A light ring inside a colored one, so it stands out on any background. */
+/* See-through gray, dark enough for white text on both pale and dark cards. */
 .follow-button {
   display: block;
   margin: 3px auto;
   padding: 8px 32px;
   font-size: 13px;
-  border: 2px solid var(--accent-ink);
-  box-shadow: 0 0 0 2px var(--accent);
+  font-weight: 700;
+  color: #fff;
+  background: rgba(85, 85, 85, 0.72);
+  border: 2px solid rgba(255, 255, 255, 0.7);
+  box-shadow: 0 0 0 2px rgba(95, 95, 95, 0.9);
+  border-radius: 999px;
 }
 
 .btn-secondary {

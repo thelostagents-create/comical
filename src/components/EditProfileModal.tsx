@@ -90,6 +90,7 @@ export default function EditProfileModal({
       nickname, fandoms, bio,
       card.title, card.blurb,
       card.box3Title, card.box3Body,
+      card.journalNames?.comics ?? "", card.journalNames?.tv ?? "",
     ];
     if (textFields.some((t) => containsBlockedLanguage(t))) {
       setError("That contains language that's not allowed here.");
@@ -189,22 +190,31 @@ export default function EditProfileModal({
         </>
       )}
 
-      {canShare && (
-        <>
-          <div className="section-title" style={{ marginTop: 6 }}>Journals on your profile</div>
-          {(
-            [
-              ["Show my comic journal", comicShared, setComicShared],
-              ["Show my TV journal", tvShared, setTvShared],
-            ] as const
-          ).map(([label, checked, set]) => (
-            <label key={label} style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 14 }}>
-              <input type="checkbox" checked={checked} onChange={(e) => set(e.target.checked)} style={{ width: 18, height: 18, accentColor: "var(--accent)" }} />
-              {label}
+      <div className="section-title" style={{ marginTop: 6 }}>Journals on your profile</div>
+      {(
+        [
+          ["comics", "Comic journal name", "Comic Journal", "Show my comic journal", comicShared, setComicShared],
+          ["tv", "TV journal name", "TV Journal", "Show my TV journal", tvShared, setTvShared],
+        ] as const
+      ).map(([kind, nameLabel, usual, showLabel, shared, setShared]) => (
+        <div key={kind} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+          <label className="field">
+            <span>{nameLabel}</span>
+            <input
+              value={card.journalNames?.[kind] ?? ""}
+              onChange={(e) => patch({ journalNames: { ...card.journalNames, [kind]: e.target.value } })}
+              placeholder={usual}
+              maxLength={30}
+            />
+          </label>
+          {canShare && (
+            <label style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 14 }}>
+              <input type="checkbox" checked={shared} onChange={(e) => setShared(e.target.checked)} style={{ width: 18, height: 18, accentColor: "var(--accent)" }} />
+              {showLabel}
             </label>
-          ))}
-        </>
-      )}
+          )}
+        </div>
+      ))}
 
       {error && <div className="auth-error">{error}</div>}
       <div className="modal-actions">
