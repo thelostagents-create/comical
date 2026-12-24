@@ -237,7 +237,8 @@ This app requires a Supabase project — there's no local/offline mode.
    card), then `supabase/migrations/0016_watch.sql` (`watch_titles` and
    `watched_episodes`, for the TV tab), then
    `supabase/migrations/0017_tv_journal.sql` (stars, blurbs and finish dates,
-   for the TV tab and TV Journal).
+   for the TV tab and TV Journal), then
+   `supabase/migrations/0018_rewatches.sql` (times rewatched).
 3. **To use the admin panel**, make yourself an admin once via the SQL
    editor (there's no in-app way to grant the first admin):
    ```sql

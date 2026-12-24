@@ -23,8 +23,14 @@ const NOTE = { fontSize: 12, color: "var(--text-dim)", margin: "8px 0 0" };
 
 const message = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong.");
 
-// How many times a title's running time counts: once per episode, or once for a finished movie.
-const plays = (r: WatchRow) => (r.kind === "tv" ? r.watchedCount : r.status === "completed" ? 1 : 0);
+// How many times a title's running time counts. A show counts each ticked
+// episode, plus every episode again per rewatch.
+function plays(r: WatchRow) {
+  const again = r.rewatches ?? 0;
+  if (r.kind === "tv") return r.watchedCount + again * (r.episode_count ?? 0);
+  // Rewatching a movie means it was watched, whatever its status says now.
+  return again > 0 ? again + 1 : r.status === "completed" ? 1 : 0;
+}
 
 function Stat({ value, label }: { value: number | string; label: string }) {
   return (
@@ -84,7 +90,7 @@ export default function TvJournal({ onBack, onOpen }: { onBack: () => void; onOp
 
   const all = rows ?? [];
   const shows = all.filter((r) => r.kind === "tv");
-  const movies = all.filter((r) => r.kind === "movie" && r.status === "completed");
+  const movies = all.filter((r) => r.kind === "movie" && plays(r) > 0);
   const blurbs = all.filter((r) => r.review).sort((a, b) => (b.reviewed_at ?? "").localeCompare(a.reviewed_at ?? ""));
   const rated = all.filter((r) => r.rating);
   const average = rated.length ? (rated.reduce((sum, r) => sum + r.rating!, 0) / rated.length).toFixed(1) : "–";

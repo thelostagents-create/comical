@@ -256,6 +256,19 @@ function TitleDetail({ titleId, onBack }: { titleId: string; onBack: () => void 
     }
   }
 
+  async function setRewatches(rewatches: number) {
+    if (!title) return;
+    const before = title.rewatches ?? 0;
+    setError("");
+    setTitle({ ...title, rewatches });
+    try {
+      await updateWatchTitle(titleId, { rewatches });
+    } catch (e) {
+      setTitle((t) => (t ? { ...t, rewatches: before } : t));
+      setError(message(e));
+    }
+  }
+
   async function remove() {
     if (!window.confirm(`Remove ${title?.title} from your list?`)) return;
     try {
@@ -319,6 +332,24 @@ function TitleDetail({ titleId, onBack }: { titleId: string; onBack: () => void 
                   <Icon name="star" size={16} />
                 </button>
                 <button className="btn-danger" onClick={remove}>Remove</button>
+              </div>
+            </div>
+
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 12 }}>
+              <span style={{ fontSize: 13 }}>Times rewatched</span>
+              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                <button
+                  className="icon-btn"
+                  disabled={!title.rewatches}
+                  onClick={() => setRewatches((title.rewatches ?? 0) - 1)}
+                  aria-label="One fewer rewatch"
+                >
+                  −
+                </button>
+                <b style={{ minWidth: 20, textAlign: "center" }}>{title.rewatches ?? 0}</b>
+                <button className="icon-btn" onClick={() => setRewatches((title.rewatches ?? 0) + 1)} aria-label="One more rewatch">
+                  +
+                </button>
               </div>
             </div>
 
