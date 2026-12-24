@@ -53,10 +53,15 @@ function fail(error: { code?: string; message: string }): never {
 async function omdb<T>(query: string): Promise<T> {
   const { data, error } = await db().functions.invoke(`omdb?${query}`, { method: "GET" });
   if (!error) return data as T;
-  const response = (error as { context?: Response }).context;
-  if (response?.status === 404) throw new Error("TV search isn't set up yet: deploy the omdb function in Supabase.");
-  const body = await response?.json().catch(() => null);
-  throw new Error(body?.error ?? "Couldn't reach OMDb.");
+  // With no reply at all (usually a function that isn't deployed under this
+  // name), the context is the network error instead of a Response.
+  const { context } = error as { context?: unknown };
+  const response = context instanceof Response ? context : null;
+  if (!response || response.status === 404) {
+    throw new Error("Couldn't reach the omdb function. In Supabase, check it's deployed and its URL ends in /omdb.");
+  }
+  const body = await response.json().catch(() => null);
+  throw new Error(body?.error ?? `The omdb function failed (${response.status}). Check its logs in Supabase.`);
 }
 
 export async function searchTitles(query: string) {
