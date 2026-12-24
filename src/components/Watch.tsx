@@ -18,9 +18,13 @@ import {
   type WatchStatus,
   type WatchTitle,
 } from "../lib/watch";
+import { getJournalCover } from "../lib/journalPrefs";
 import { Icon } from "./Icons";
 import Modal from "./Modal";
 import RatingStars from "./RatingStars";
+import TvJournal from "./TvJournal";
+import WatchCover from "./WatchCover";
+import WatchPoster from "./WatchPoster";
 
 const FILTERS: Array<[WatchKind | "all", string]> = [
   ["all", "all"],
@@ -38,23 +42,25 @@ function Credit() {
   );
 }
 
-function Poster({ url, title, style }: { url: string | null; title: string; style?: React.CSSProperties }) {
-  // Some of OMDb's poster links are dead.
-  const [broken, setBroken] = useState(false);
-  return url && !broken ? (
-    <img className="cover" src={url} alt="" loading="lazy" style={style} onError={() => setBroken(true)} />
-  ) : (
-    <div className="cover" style={style}>
-      {title.slice(0, 2).toUpperCase()}
-    </div>
-  );
+export interface WatchView {
+  titleId?: string;
+  journal?: boolean;
 }
 
-export default function Watch({ titleId, onOpen }: { titleId?: string; onOpen: (titleId?: string) => void }) {
-  return titleId ? <TitleDetail titleId={titleId} onBack={() => onOpen()} /> : <WatchList onOpen={onOpen} />;
+export default function Watch({ titleId, journal, onGo }: WatchView & { onGo: (view: WatchView) => void }) {
+  // "Back" from a title returns to wherever it was opened from.
+  if (titleId) return <TitleDetail titleId={titleId} onBack={() => onGo({ journal })} />;
+  if (journal) return <TvJournal onBack={() => onGo({})} onOpen={(id) => onGo({ titleId: id, journal: true })} />;
+  return <WatchList onOpen={(id) => onGo({ titleId: id })} onOpenJournal={() => onGo({ journal: true })} />;
 }
 
-function WatchList({ onOpen }: { onOpen: (titleId: string) => void }) {
+function WatchList({
+  onOpen,
+  onOpenJournal,
+}: {
+  onOpen: (titleId: string) => void;
+  onOpenJournal: () => void;
+}) {
   const { profile } = useAuth();
   const [rows, setRows] = useState<WatchRow[] | null>(null);
   const [filter, setFilter] = useState<WatchKind | "all">("all");
@@ -66,7 +72,10 @@ function WatchList({ onOpen }: { onOpen: (titleId: string) => void }) {
     fetchWatchList(profile.id).then(setRows, (e) => setError(message(e)));
   }, [profile]);
 
-  const visible = rows?.filter((r) => filter === "all" || r.kind === filter) ?? [];
+  // Starred first, like the comic library; otherwise newest first.
+  const visible = (rows?.filter((r) => filter === "all" || r.kind === filter) ?? []).sort(
+    (a, b) => Number(!!b.starred) - Number(!!a.starred),
+  );
 
   return (
     <div>
@@ -91,9 +100,22 @@ function WatchList({ onOpen }: { onOpen: (titleId: string) => void }) {
       )}
 
       <div className="cover-grid">
+        <div className="cover-tile journal-tile" onClick={onOpenJournal}>
+          {getJournalCover("tv") ? (
+            <img className="cover" src={getJournalCover("tv")!} alt="" />
+          ) : (
+            <div className="cover">
+              <Icon name="sparkle" size={18} />
+            </div>
+          )}
+          <h3>TV Journal</h3>
+          <div className="tile-meta">
+            <span>your stats</span>
+          </div>
+        </div>
         {visible.map((row) => (
           <div className="cover-tile" key={row.id} onClick={() => onOpen(row.id)}>
-            <Poster url={row.poster_url} title={row.title} />
+            <WatchCover row={row} />
             <h3>{row.title}</h3>
             <div className="tile-meta">
               {row.kind === "tv" && (
@@ -185,7 +207,7 @@ function AddModal({
       <div>
         {results?.map((r) => (
           <div className="card series-row" key={r.imdbId} onClick={() => pick(r)}>
-            <Poster url={r.posterUrl} title={r.title} />
+            <WatchPoster url={r.posterUrl} title={r.title} />
             <div className="meta">
               <h3>{r.title}</h3>
               <div className="sub">
@@ -221,6 +243,19 @@ function TitleDetail({ titleId, onBack }: { titleId: string; onBack: () => void 
     }
   }
 
+  async function toggleStar() {
+    if (!title) return;
+    const starred = !title.starred;
+    setError("");
+    setTitle({ ...title, starred });
+    try {
+      await updateWatchTitle(titleId, { starred });
+    } catch (e) {
+      setTitle((t) => (t ? { ...t, starred: !starred } : t));
+      setError(message(e));
+    }
+  }
+
   async function remove() {
     if (!window.confirm(`Remove ${title?.title} from your list?`)) return;
     try {
@@ -252,7 +287,7 @@ function TitleDetail({ titleId, onBack }: { titleId: string; onBack: () => void 
         <>
           <div className="card">
             <div style={{ display: "flex", gap: 14 }}>
-              <Poster url={title.poster_url} title={title.title} style={{ width: 72, height: 108 }} />
+              <WatchPoster url={title.poster_url} title={title.title} style={{ width: 72, height: 108 }} />
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div className="sub">
                   {title.kind === "tv" ? "Show" : "Movie"}
@@ -274,14 +309,66 @@ function TitleDetail({ titleId, onBack }: { titleId: string; onBack: () => void 
 
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginTop: 12, flexWrap: "wrap" }}>
               <RatingStars value={title.rating ?? 0} onChange={(rating) => save({ rating })} />
-              <button className="btn-danger" onClick={remove}>Remove</button>
+              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <button
+                  className={`star-toggle ${title.starred ? "starred" : ""}`}
+                  onClick={toggleStar}
+                  aria-label={title.starred ? "Unstar" : "Star"}
+                  title={title.starred ? "Starred — shows first in your TV list" : "Star to show first in your TV list"}
+                >
+                  <Icon name="star" size={16} />
+                </button>
+                <button className="btn-danger" onClick={remove}>Remove</button>
+              </div>
             </div>
+
+            <Blurb
+              saved={title.review ?? ""}
+              onSave={async (review) => {
+                setError("");
+                try {
+                  await updateWatchTitle(titleId, { review });
+                  setTitle((t) => (t ? { ...t, review } : t));
+                } catch (e) {
+                  setError(message(e));
+                }
+              }}
+            />
           </div>
 
           {title.kind === "tv" && <Episodes title={title} onCount={save} />}
         </>
       )}
       <Credit />
+    </div>
+  );
+}
+
+function Blurb({ saved, onSave }: { saved: string; onSave: (review: string) => Promise<void> }) {
+  const [text, setText] = useState(saved);
+  const [busy, setBusy] = useState(false);
+  const changed = text.trim() !== saved;
+
+  return (
+    <div style={{ marginTop: 12 }}>
+      <label className="field">
+        <span>Your blurb</span>
+        <textarea value={text} onChange={(e) => setText(e.target.value)} placeholder="What did you think?" />
+      </label>
+      {(changed || busy) && (
+        <button
+          className="btn-primary"
+          style={{ width: "100%", marginTop: 8 }}
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            await onSave(text.trim());
+            setBusy(false);
+          }}
+        >
+          {busy ? "Saving…" : "Save blurb"}
+        </button>
+      )}
     </div>
   );
 }

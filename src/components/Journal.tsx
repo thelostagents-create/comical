@@ -377,7 +377,7 @@ function formatIssueLabel(numbers: string[]): string {
   return `Issues ${numbers.join(", ")}`;
 }
 
-function CoverModal({
+export function CoverModal({
   initial,
   onClose,
   onSaved,

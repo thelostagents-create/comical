@@ -18,7 +18,7 @@ import { getThemeMode, setThemeMode, type ThemeMode } from "./theme";
 
 export type View =
   | { tab: "library" }
-  | { tab: "tv"; titleId?: string }
+  | { tab: "tv"; titleId?: string; journal?: boolean }
   | { tab: "fandom" }
   | { tab: "discover" }
   | { tab: "feed" }
@@ -72,7 +72,9 @@ function Shell() {
   } else if (view.tab === "library") {
     body = <Library onOpenSeries={openSeries} onOpenJournal={openJournal} />;
   } else if (view.tab === "tv") {
-    body = <Watch titleId={view.titleId} onOpen={(titleId) => setView({ tab: "tv", titleId })} />;
+    body = (
+      <Watch titleId={view.titleId} journal={view.journal} onGo={(next) => setView({ tab: "tv", ...next })} />
+    );
   } else if (view.tab === "fandom") {
     body = <Fandom />;
   } else if (view.tab === "discover") {

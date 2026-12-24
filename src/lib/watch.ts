@@ -32,6 +32,13 @@ export interface WatchTitle {
   season_episodes: Record<string, number> | null;
   status: WatchStatus;
   rating: number | null;
+  added_at: string;
+  // Absent until 0017_tv_journal.sql has been run.
+  review?: string;
+  starred?: boolean;
+  runtime_minutes?: number | null;
+  reviewed_at?: string | null;
+  finished_at?: string | null;
 }
 
 export type WatchRow = WatchTitle & { watchedCount: number };
@@ -44,6 +51,9 @@ function db() {
 // The tab ships before the SQL is run, so say what's missing instead of failing blankly.
 function fail(error: { code?: string; message: string }): never {
   // Missing table, or missing column from an older version of the SQL.
+  if (error.code === "PGRST204" && /review|starred|runtime/.test(error.message)) {
+    throw new Error("Blurbs and stars aren't set up yet: run 0017_tv_journal.sql in Supabase.");
+  }
   if (["42P01", "PGRST204", "PGRST205"].includes(error.code ?? "")) {
     throw new Error("TV isn't set up yet: run 0016_watch.sql in Supabase.");
   }
@@ -69,7 +79,8 @@ export async function searchTitles(query: string) {
 }
 
 export async function fetchTitleInfo(imdbId: string) {
-  return omdb<{ overview: string; seasons: number }>(`resource=title&id=${imdbId}`);
+  // `runtime` is missing until the omdb function has been updated.
+  return omdb<{ overview: string; seasons: number; runtime?: number }>(`resource=title&id=${imdbId}`);
 }
 
 export async function fetchSeason(imdbId: string, season: number) {
@@ -98,7 +109,7 @@ export async function getWatchTitle(id: string): Promise<WatchTitle> {
 
 export async function addWatchTitle(userId: string, result: SearchResult): Promise<WatchTitle> {
   // Search results have no description, so it comes from the title itself.
-  const { overview } = await fetchTitleInfo(result.imdbId);
+  const { overview, runtime } = await fetchTitleInfo(result.imdbId);
   const { data, error } = await db()
     .from("watch_titles")
     .insert({
@@ -113,12 +124,14 @@ export async function addWatchTitle(userId: string, result: SearchResult): Promi
     .select()
     .single();
   if (error) fail(error);
+  // Saved separately so adding still works before 0017_tv_journal.sql is run.
+  if (runtime !== undefined) await updateWatchTitle(data.id, { runtime_minutes: runtime }).catch(() => {});
   return data as WatchTitle;
 }
 
 export async function updateWatchTitle(
   id: string,
-  patch: Partial<Pick<WatchTitle, "status" | "rating" | "episode_count" | "season_episodes">>,
+  patch: Partial<Pick<WatchTitle, "status" | "rating" | "review" | "starred" | "runtime_minutes" | "episode_count" | "season_episodes">>,
 ) {
   const { error } = await db().from("watch_titles").update(patch).eq("id", id);
   if (error) fail(error);
@@ -155,4 +168,25 @@ export async function setEpisodesWatched(titleId: string, season: number, episod
       )
     : await table.delete().eq("title_id", titleId).eq("season", season).in("episode", episodes);
   if (error) fail(error);
+}
+
+export interface EpisodeRead {
+  title_id: string;
+  season: number;
+  episode: number;
+  watched_at: string;
+}
+
+// Newest first. Row security limits this to the signed-in person's own.
+export async function fetchEpisodeHistory(limit: number, offset: number): Promise<EpisodeRead[]> {
+  const { data, error } = await db()
+    .from("watched_episodes")
+    .select("title_id, season, episode, watched_at")
+    .order("watched_at", { ascending: false })
+    .order("title_id")
+    .order("season")
+    .order("episode")
+    .range(offset, offset + limit - 1);
+  if (error) fail(error);
+  return (data ?? []) as EpisodeRead[];
 }

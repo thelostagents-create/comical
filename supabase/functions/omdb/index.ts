@@ -33,6 +33,12 @@ function json(body: unknown, status = 200) {
 // OMDb writes "N/A" for anything it doesn't have.
 const known = (value: string | undefined) => (value && value !== "N/A" ? value : "");
 
+// "55 min" (or now and then "1 h 30 min") to minutes; 0 when OMDb doesn't say.
+function minutes(runtime: string) {
+  const hours = Number(/(\d+)\s*h/.exec(runtime)?.[1] ?? 0);
+  return hours * 60 + Number(/(\d+)\s*min/.exec(runtime)?.[1] ?? 0);
+}
+
 async function omdb(key: string, params: Record<string, string>) {
   const url = new URL(OMDB_URL);
   url.searchParams.set("apikey", key);
@@ -95,7 +101,11 @@ Deno.serve(async (req) => {
     if (resource === "title") {
       const data = await omdb(key, { i: id, plot: "short" });
       if (data.Response === "False") throw new Error(data.Error);
-      return json({ overview: known(data.Plot), seasons: Number(data.totalSeasons) || 0 });
+      return json({
+        overview: known(data.Plot),
+        seasons: Number(data.totalSeasons) || 0,
+        runtime: minutes(known(data.Runtime)),
+      });
     }
 
     if (resource === "season") {

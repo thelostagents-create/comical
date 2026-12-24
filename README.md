@@ -88,6 +88,8 @@ readers to see their activity — a Goodreads-style tracker for comics.
   add, set a status, rate out of 5, and tick off episodes season by season.
   Needs `0016_watch.sql` and the `omdb` edge function (deploy it, then add an
   `OMDB_API_KEY` secret with a free key from omdbapi.com).
+- **TV Journal** — the same idea as My Journal, for TV: minutes watched and other
+  stats, most-watched shows, your blurbs, and everything you've watched.
 - **Favorite comics** — pick up to 3 favorite series on your profile
   (shown above favorite characters), picked only from comics already in
   *your own library* (not the whole shared catalog) — search and tap, no
@@ -175,6 +177,7 @@ src/
     AuthGate.tsx         # login/signup screen, gates the app on a session
     Library.tsx          # your shelf + add-series flow (search/Comic Vine + rate)
     Watch.tsx             # TV tab — movies, shows, episode tracking
+    TvJournal.tsx         # TV stats, blurbs, and watch history
     Journal.tsx           # pinned "My Journal" — stats, top characters, blurbs
     SeriesDetail.tsx      # series info, status, rating, issue list + add issue
     Discover.tsx          # browse Comics / Characters
@@ -232,7 +235,9 @@ This app requires a Supabase project — there's no local/offline mode.
    `series`), then `supabase/migrations/0015_profile_card.sql` (adds a
    `card` jsonb column to `profiles`, for the hypercustomizable profile
    card), then `supabase/migrations/0016_watch.sql` (`watch_titles` and
-   `watched_episodes`, for the TV tab).
+   `watched_episodes`, for the TV tab), then
+   `supabase/migrations/0017_tv_journal.sql` (stars, blurbs and finish dates,
+   for the TV tab and TV Journal).
 3. **To use the admin panel**, make yourself an admin once via the SQL
    editor (there's no in-app way to grant the first admin):
    ```sql
