@@ -1016,6 +1016,21 @@ h3 {
   font-size: 12px;
 }
 
+.card.review {
+  margin: 0;
+  flex-shrink: 0;
+}
+
+.review .sub,
+.review-note {
+  font-size: 12px;
+  color: var(--text-dim);
+}
+
+.review .btn-secondary:disabled {
+  opacity: 0.6;
+}
+
 /* --------------------------------------------------------------- fandom */
 
 .composer {

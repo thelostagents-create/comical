@@ -5,7 +5,6 @@ import {
   addMoreCharacters,
   addToLibrary,
   fetchMyRating,
-  fetchRatingSummary,
   fetchSeriesReaderCount,
   getLibraryEntry,
   getProfile,
@@ -24,6 +23,7 @@ import { LIBRARY_STATUS_LABELS } from "../types";
 import { Icon } from "./Icons";
 import Modal from "./Modal";
 import RatingStars from "./RatingStars";
+import Reviews from "./Reviews";
 import { Toast, useToast } from "./Toast";
 
 const STATUS_OPTIONS: LibraryStatus[] = ["plan_to_read", "reading", "completed", "dropped"];
@@ -42,7 +42,8 @@ export default function SeriesDetail({
   const [issues, setIssues] = useState<Issue[]>([]);
   const [entry, setEntry] = useState<LibraryEntry | null>(null);
   const [readIds, setReadIds] = useState<Set<string>>(new Set());
-  const [summary, setSummary] = useState<{ average: number | null; count: number }>({ average: null, count: 0 });
+  // Bumped after saving, so the average and reviews load again.
+  const [saved, setSaved] = useState(0);
   const [myRating, setMyRating] = useState(0);
   const [myReview, setMyReview] = useState("");
   const [showRate, setShowRate] = useState(false);
@@ -55,12 +56,11 @@ export default function SeriesDetail({
 
   async function reload() {
     if (!profile) return;
-    const [s, i, e, reads, sum, mine, readerTotal] = await Promise.all([
+    const [s, i, e, reads, mine, readerTotal] = await Promise.all([
       getSeries(seriesId),
       listIssues(seriesId),
       getLibraryEntry(profile.id, seriesId),
       listMyReadsForSeries(profile.id, seriesId),
-      fetchRatingSummary("series", seriesId),
       fetchMyRating(profile.id, "series", seriesId),
       fetchSeriesReaderCount(seriesId),
     ]);
@@ -68,7 +68,6 @@ export default function SeriesDetail({
     setIssues(i);
     setEntry(e);
     setReadIds(new Set(reads.map((r) => r.issue_id)));
-    setSummary(sum);
     if (mine) {
       setMyRating(mine.rating);
       setMyReview(mine.review);
@@ -144,7 +143,7 @@ export default function SeriesDetail({
       review: myReview.trim(),
     });
     setShowRate(false);
-    setSummary(await fetchRatingSummary("series", seriesId));
+    setSaved((n) => n + 1);
     show("Rating saved");
   }
 
@@ -176,12 +175,7 @@ export default function SeriesDetail({
               {series.start_year ? ` · ${series.start_year}` : ""}
             </div>
             {series.description && <p style={{ fontSize: 13, color: "var(--text-dim)", margin: "6px 0 0" }}>{series.description}</p>}
-            <div style={{ marginTop: 8, display: "flex", alignItems: "center", gap: 6 }}>
-              <RatingStars value={summary.average ? Math.round(summary.average) : 0} size={14} />
-              <span className="sub">
-                {summary.average ? summary.average.toFixed(1) : "—"} ({summary.count})
-              </span>
-            </div>
+            <Reviews target={{ kind: "series", id: seriesId }} name={series.title} version={saved} />
             {addedBy && (
               <button className="btn-link" style={{ padding: "6px 0 0" }} onClick={() => onOpenProfile(addedBy.id)}>
                 Added by @{addedBy.username}
@@ -270,6 +264,7 @@ export default function SeriesDetail({
             <span>Review (optional)</span>
             <textarea value={myReview} onChange={(e) => setMyReview(e.target.value)} />
           </label>
+          <div className="review-note">Public: others can read your review under See reviews.</div>
           <div className="modal-actions">
             <button className="btn-secondary" onClick={() => setShowRate(false)}>
               Cancel

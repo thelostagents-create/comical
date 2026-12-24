@@ -26,6 +26,7 @@ import { fetchShow, searchShows, type Episode } from "../lib/tvmaze";
 import { Icon } from "./Icons";
 import Modal from "./Modal";
 import RatingStars from "./RatingStars";
+import Reviews from "./Reviews";
 import TvJournal from "./TvJournal";
 import WatchCover from "./WatchCover";
 import WatchPoster from "./WatchPoster";
@@ -239,6 +240,8 @@ function TitleDetail({ titleId, onBack }: { titleId: string; onBack: () => void 
   const { profile, refreshProfile } = useAuth();
   const [title, setTitle] = useState<WatchTitle | null>(null);
   const [error, setError] = useState("");
+  // Bumped after saving, so the average and reviews load again.
+  const [saved, setSaved] = useState(0);
   // Ticked episodes, reported by the list below.
   const [seen, setSeen] = useState(0);
 
@@ -250,6 +253,7 @@ function TitleDetail({ titleId, onBack }: { titleId: string; onBack: () => void 
     setTitle((t) => (t ? { ...t, ...patch } : t));
     try {
       await updateWatchTitle(titleId, patch);
+      setSaved((n) => n + 1);
     } catch (e) {
       setError(message(e));
     }
@@ -331,6 +335,8 @@ function TitleDetail({ titleId, onBack }: { titleId: string; onBack: () => void 
               </div>
             </div>
 
+            <Reviews target={{ kind: title.kind, imdbId: title.imdb_id }} name={title.title} version={saved} />
+
             <div className="tabs-inline" style={{ marginTop: 14, marginBottom: 0 }}>
               {statuses.map((s) => (
                 <button key={s} className={title.status === s ? "active" : ""} onClick={() => save({ status: s })}>
@@ -374,11 +380,17 @@ function TitleDetail({ titleId, onBack }: { titleId: string; onBack: () => void 
             </div>
 
             <Blurb
+              note={
+                profile?.tv_journal_public
+                  ? "Public: others can read this under See reviews."
+                  : "Only you can see this while your TV journal is private."
+              }
               saved={title.review ?? ""}
               onSave={async (review) => {
                 setError("");
                 try {
                   await updateWatchTitle(titleId, { review });
+                  setSaved((n) => n + 1);
                   setTitle((t) => (t ? { ...t, review } : t));
                 } catch (e) {
                   setError(message(e));
@@ -396,7 +408,7 @@ function TitleDetail({ titleId, onBack }: { titleId: string; onBack: () => void 
   );
 }
 
-function Blurb({ saved, onSave }: { saved: string; onSave: (review: string) => Promise<void> }) {
+function Blurb({ saved, note, onSave }: { saved: string; note: string; onSave: (review: string) => Promise<void> }) {
   const [text, setText] = useState(saved);
   const [busy, setBusy] = useState(false);
   const changed = text.trim() !== saved;
@@ -407,6 +419,7 @@ function Blurb({ saved, onSave }: { saved: string; onSave: (review: string) => P
         <span>Your blurb</span>
         <textarea value={text} onChange={(e) => setText(e.target.value)} placeholder="What did you think?" />
       </label>
+      <div className="review-note" style={{ marginTop: 4 }}>{note}</div>
       {(changed || busy) && (
         <button
           className="btn-primary"

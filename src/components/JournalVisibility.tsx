@@ -40,8 +40,8 @@ export default function JournalVisibility({ journal }: { journal: JournalKind })
         {shared
           ? "Visible to others: anyone on Comical can see this journal, including your blurbs and history."
           : journal === "tv"
-            ? "Only you can see your TV journal."
-            : "Hidden from your profile. Comics you read and your reviews still show in the Feed."}
+            ? "Only you can see your TV journal, and your blurbs stay out of public reviews."
+            : "Hidden from your profile. Comics you read still show in the Feed, and your reviews stay public."}
       </div>
       {error && <div className="auth-error">{error}</div>}
     </div>

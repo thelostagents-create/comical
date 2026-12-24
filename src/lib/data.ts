@@ -392,24 +392,6 @@ export async function markUnread(userId: string, issueId: string) {
 // ratings
 // ---------------------------------------------------------------------------
 
-export async function fetchRatingSummary(
-  targetType: RatingTargetType,
-  targetId: string,
-): Promise<{ average: number | null; count: number }> {
-  const { data, error } = await db()
-    .from("ratings")
-    .select("rating")
-    .eq("target_type", targetType)
-    .eq("target_id", targetId);
-  if (error) throw error;
-  const ratings = (data ?? []).map((r) => r.rating);
-  if (ratings.length === 0) return { average: null, count: 0 };
-  return {
-    average: ratings.reduce((a, b) => a + b, 0) / ratings.length,
-    count: ratings.length,
-  };
-}
-
 export async function fetchMyRating(
   userId: string,
   targetType: RatingTargetType,

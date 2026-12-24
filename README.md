@@ -100,6 +100,10 @@ readers to see their activity — a Goodreads-style tracker for comics.
   (shown below favorite TV), picked only from comics already in *your own
   library* (not the whole shared catalog) — search and tap, no ad-hoc
   creation. Tap a favorite to open that series.
+- **Public reviews** — every comic series, movie and show shows its average
+  out of 5 and a See reviews button, where others can like or dislike each
+  review. Movie and show reviews come only from public TV journals. Likes
+  need `0020_review_votes.sql`.
 - **Journal names** — rename your comic and TV journals under Edit profile.
   An opened journal still says which of the two it is.
 - **Theme save slots** — in the custom profile editor, keep up to 3 sets of
