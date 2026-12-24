@@ -142,12 +142,6 @@ export default function TvJournal({ onBack, onOpen }: { onBack: () => void; onOp
         <div className="stats-row" style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 16, margin: 0 }}>
           <Stat value={count(watchedEpisodes)} label="Episodes" />
           <Stat value={waiting ? "–" : Math.round(minutes / 60).toLocaleString()} label="Hours" />
-          <Stat value={count(shows.filter((r) => r.status === "completed").length)} label="Shows finished" />
-          <Stat value={count(shows.filter((r) => r.status === "watching").length)} label="Watching" />
-          <Stat value={count(all.filter((r) => r.status === "plan_to_watch").length)} label="Plan to watch" />
-          <Stat value={count(all.filter((r) => r.status === "dropped").length)} label="Dropped" />
-          <Stat value={count(rated.length)} label="Rated" />
-          <Stat value={count(all.filter((r) => r.starred).length)} label="Favorites" />
           <Stat value={rows ? average : "–"} label="Avg rating" />
         </div>
       </div>
