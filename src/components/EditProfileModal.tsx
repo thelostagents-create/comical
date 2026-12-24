@@ -182,10 +182,10 @@ export default function EditProfileModal({
             <div style={{ flex: 1 }} />
           </div>
 
-          <ThemeSlots card={card} onChange={patch} />
-
           <div className="section-title" style={{ marginTop: 10 }}>Box (rename the header)</div>
           <BoxEditor headerValue={card.box3Title} onHeader={(v) => patch({ box3Title: v })} bodyValue={card.box3Body} onBody={(v) => patch({ box3Body: v })} />
+
+          <ThemeSlots card={card} onChange={patch} />
         </>
       )}
 
