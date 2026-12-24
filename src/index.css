@@ -261,6 +261,16 @@ h3 {
   opacity: 0.4;
 }
 
+/* A light ring inside a colored one, so it stands out on any background. */
+.follow-button {
+  display: block;
+  margin: 3px auto;
+  padding: 8px 32px;
+  font-size: 13px;
+  border: 2px solid var(--accent-ink);
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
 .btn-secondary {
   background: var(--overlay-soft);
   border: 1px solid var(--border);

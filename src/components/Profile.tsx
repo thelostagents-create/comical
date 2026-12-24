@@ -197,11 +197,8 @@ export default function Profile({
             Edit profile
           </button>
         ) : (
-          <button
-            className="btn-secondary"
-            style={card.enabled ? { color: card.textColor, borderColor: card.borderColor } : undefined}
-            onClick={toggleFollow}
-          >
+          // The same look on every card, whatever colors its owner picked.
+          <button className="btn-primary follow-button" onClick={toggleFollow}>
             {isFollowing ? "Following" : "Follow"}
           </button>
         )}
