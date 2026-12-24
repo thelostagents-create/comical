@@ -320,7 +320,7 @@ and favorite-character runs will simply stay empty for them.
   server-side. `profiles.nickname` is just a display label — the
   `@username` handle itself never changes.
 - `profiles.card` is a single jsonb blob holding the hypercustomizable
-  profile card (title, status line, 6 colors, 1 renameable box). Keeping it as one column rather than many lets its
+  profile card (title, status line, 5 colors, 1 renameable box). Keeping it as one column rather than many lets its
   shape grow later without another migration; the client merges whatever's
   stored over a set of defaults, so an older saved card never breaks on a
   newly-added (or since-removed) field.

@@ -81,47 +81,31 @@ export default function ProfileCard({
         </div>
       )}
 
-      <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
-        <div style={{ flex: "0 0 44%", maxWidth: 150, minWidth: 0, display: "flex", flexDirection: "column", alignItems: "center" }}>
-          {profile.avatar_url ? (
-            <img
-              src={profile.avatar_url}
-              alt=""
-              style={{ width: 108, height: 108, borderRadius: 20, objectFit: "cover", border: `2px solid ${card.accentColor}` }}
-            />
-          ) : (
-            <div
-              style={{
-                width: 108,
-                height: 108,
-                borderRadius: 20,
-                border: `2px solid ${card.accentColor}`,
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                fontWeight: 700,
-                fontSize: 24,
-              }}
-            >
-              {profile.username.slice(0, 2).toUpperCase()}
-            </div>
-          )}
+      <div style={{ display: "flex", gap: 12 }}>
+        {profile.avatar_url ? (
+          <img
+            src={profile.avatar_url}
+            alt=""
+            style={{ width: 128, height: 128, flex: "0 0 auto", borderRadius: 20, objectFit: "cover", border: `2px solid ${card.accentColor}` }}
+          />
+        ) : (
           <div
             style={{
-              maxWidth: "100%",
+              width: 128,
+              height: 128,
+              flex: "0 0 auto",
+              borderRadius: 20,
+              border: `2px solid ${card.accentColor}`,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
               fontWeight: 700,
-              color: card.nameColor,
-              // Long names shrink further so they stay on one line.
-              fontSize: Math.min(14, Math.max(11, Math.floor(210 / (profile.username.length + 1)))),
-              lineHeight: "20px",
-              overflow: "hidden",
-              textOverflow: "ellipsis",
-              whiteSpace: "nowrap",
+              fontSize: 28,
             }}
           >
-            @{profile.username}
+            {profile.username.slice(0, 2).toUpperCase()}
           </div>
-        </div>
+        )}
         <div style={{ position: "relative", flex: 1, minWidth: 0, height: 128, borderRadius: 14, overflow: "hidden", background: card.cardColor }}>
           {profile.banner_url && (
             <img src={profile.banner_url} alt="" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} />

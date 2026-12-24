@@ -10,7 +10,6 @@ export const DEFAULT_CARD: ProfileCard = {
   cardColor: "#fffbf3",
   accentColor: "#b4783f",
   textColor: "#3a2e26",
-  nameColor: "#2a1f18",
   borderColor: "#e3d5bb",
   box3Title: "Currently reading",
   box3Body: "",

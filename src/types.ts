@@ -30,7 +30,6 @@ export interface ProfileCard {
   cardColor: string;
   accentColor: string;
   textColor: string;
-  nameColor: string;
   borderColor: string;
   box3Title: string;
   box3Body: string;
