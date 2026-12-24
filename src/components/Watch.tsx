@@ -230,6 +230,8 @@ function AddModal({
 function TitleDetail({ titleId, onBack }: { titleId: string; onBack: () => void }) {
   const [title, setTitle] = useState<WatchTitle | null>(null);
   const [error, setError] = useState("");
+  // Ticked episodes, reported by the list below.
+  const [seen, setSeen] = useState(0);
 
   useEffect(() => {
     getWatchTitle(titleId).then(setTitle, (e) => setError(message(e)));
@@ -341,14 +343,15 @@ function TitleDetail({ titleId, onBack }: { titleId: string; onBack: () => void 
               <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
                 <button
                   className="icon-btn"
-                  disabled={timesWatched(title) <= 1}
-                  onClick={() => setTimesWatched(timesWatched(title) - 1)}
+                  // Can't go below the 1 that finishing it gave.
+                  disabled={timesWatched(title, seen) <= timesWatched({ ...title, times_watched: 0 }, seen)}
+                  onClick={() => setTimesWatched(timesWatched(title, seen) - 1)}
                   aria-label="Watched one time fewer"
                 >
                   −
                 </button>
-                <b style={{ minWidth: 20, textAlign: "center" }}>{timesWatched(title)}</b>
-                <button className="icon-btn" onClick={() => setTimesWatched(timesWatched(title) + 1)} aria-label="Watched one more time">
+                <b style={{ minWidth: 20, textAlign: "center" }}>{timesWatched(title, seen)}</b>
+                <button className="icon-btn" onClick={() => setTimesWatched(timesWatched(title, seen) + 1)} aria-label="Watched one more time">
                   +
                 </button>
               </div>
@@ -368,7 +371,7 @@ function TitleDetail({ titleId, onBack }: { titleId: string; onBack: () => void 
             />
           </div>
 
-          {title.kind === "tv" && <Episodes title={title} onCount={save} />}
+          {title.kind === "tv" && <Episodes title={title} onCount={save} onSeen={setSeen} />}
         </>
       )}
       <Credit />
@@ -408,8 +411,10 @@ function Blurb({ saved, onSave }: { saved: string; onSave: (review: string) => P
 function Episodes({
   title,
   onCount,
+  onSeen,
 }: {
   title: WatchTitle;
+  onSeen: (count: number) => void;
   onCount: (patch: Pick<WatchTitle, "episode_count" | "season_episodes">) => void;
 }) {
   const [seasons, setSeasons] = useState<number[]>([]);
@@ -418,6 +423,8 @@ function Episodes({
   const [watched, setWatched] = useState<Set<string>>(new Set());
   const [error, setError] = useState("");
   const loaded = useRef(new Map<number, ReturnType<typeof fetchSeason>>());
+
+  useEffect(() => onSeen(watched.size), [watched, onSeen]);
 
   // Each season is requested once per visit, to go easy on OMDb's daily limit.
   function loadSeason(n: number) {
