@@ -82,45 +82,54 @@ export default function ProfileCard({
       )}
 
       <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
-        {profile.avatar_url ? (
-          <img
-            src={profile.avatar_url}
-            alt=""
-            style={{ width: 100, height: 100, flex: "0 0 auto", borderRadius: 18, objectFit: "cover", border: `2px solid ${card.accentColor}` }}
-          />
-        ) : (
+        <div style={{ flex: "0 0 auto", maxWidth: "50%", display: "flex", flexDirection: "column", alignItems: "center", gap: 4 }}>
+          {profile.avatar_url ? (
+            <img
+              src={profile.avatar_url}
+              alt=""
+              style={{ width: 96, height: 96, borderRadius: 18, objectFit: "cover", border: `2px solid ${card.accentColor}` }}
+            />
+          ) : (
+            <div
+              style={{
+                width: 96,
+                height: 96,
+                borderRadius: 18,
+                border: `2px solid ${card.accentColor}`,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                fontWeight: 700,
+                fontSize: 24,
+              }}
+            >
+              {profile.username.slice(0, 2).toUpperCase()}
+            </div>
+          )}
           <div
             style={{
-              width: 100,
-              height: 100,
-              flex: "0 0 auto",
-              borderRadius: 18,
-              border: `2px solid ${card.accentColor}`,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
+              maxWidth: "100%",
               fontWeight: 700,
-              fontSize: 24,
+              color: card.nameColor,
+              // Long names shrink so they stay on one line beside the banner.
+              fontSize: profile.username.length > 14 ? 12 : 16,
+              lineHeight: "20px",
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap",
             }}
           >
-            {profile.username.slice(0, 2).toUpperCase()}
+            @{profile.username}
           </div>
-        )}
-        <div style={{ position: "relative", flex: 1, minWidth: 0, height: 110, borderRadius: 14, overflow: "hidden", background: card.cardColor }}>
+        </div>
+        <div style={{ position: "relative", flex: 1, minWidth: 0, height: 128, borderRadius: 14, overflow: "hidden", background: card.cardColor }}>
           {profile.banner_url && (
             <img src={profile.banner_url} alt="" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} />
           )}
         </div>
       </div>
-      <div style={{ fontWeight: 700, marginTop: 8, color: card.nameColor, fontSize: 17, lineHeight: 1.25, overflowWrap: "anywhere" }}>
-        @{profile.username}
-      </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: 12 }}>
-        <Box title={card.box1Title} body={card.box1Body} card={card} empty="add your likes" />
-        <Box title={card.box2Title} body={card.box2Body} card={card} empty="add your dislikes" />
-      </div>
-      <div style={{ marginTop: 8 }}>
+      <div style={{ marginTop: 12 }}>
         <Box title={card.box3Title} body={card.box3Body} card={card} empty="…" />
       </div>
     </div>

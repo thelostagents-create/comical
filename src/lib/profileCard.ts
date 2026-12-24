@@ -12,10 +12,6 @@ export const DEFAULT_CARD: ProfileCard = {
   textColor: "#3a2e26",
   nameColor: "#2a1f18",
   borderColor: "#e3d5bb",
-  box1Title: "Likes",
-  box1Body: "",
-  box2Title: "Dislikes",
-  box2Body: "",
   box3Title: "Currently reading",
   box3Body: "",
 };

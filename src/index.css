@@ -1157,8 +1157,9 @@ h3 {
 
 .favorite-tile-remove {
   position: absolute;
-  top: -4px;
-  right: 6px;
+  /* Centered on the tile's corner, nudged in to sit on the rounded edge. */
+  top: -9px;
+  right: -9px;
   width: 22px;
   height: 22px;
   border-radius: 50%;
@@ -1169,6 +1170,12 @@ h3 {
   align-items: center;
   justify-content: center;
   z-index: 1;
+}
+
+.character-tile .favorite-tile-remove {
+  top: -11px;
+  right: calc(6.4% - 11px);
+  margin-top: 6.4%;
 }
 
 .favorite-add-tile .avatar,

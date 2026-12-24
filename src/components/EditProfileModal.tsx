@@ -82,8 +82,6 @@ export default function EditProfileModal({
     const textFields = [
       nickname, fandoms, bio,
       card.title, card.blurb,
-      card.box1Title, card.box1Body,
-      card.box2Title, card.box2Body,
       card.box3Title, card.box3Body,
     ];
     if (textFields.some((t) => containsBlockedLanguage(t))) {
@@ -173,9 +171,7 @@ export default function EditProfileModal({
             <HexField label="Border" value={card.borderColor} onChange={(v) => patch({ borderColor: v })} />
           </div>
 
-          <div className="section-title" style={{ marginTop: 10 }}>Boxes (rename any header)</div>
-          <BoxEditor headerValue={card.box1Title} onHeader={(v) => patch({ box1Title: v })} bodyValue={card.box1Body} onBody={(v) => patch({ box1Body: v })} />
-          <BoxEditor headerValue={card.box2Title} onHeader={(v) => patch({ box2Title: v })} bodyValue={card.box2Body} onBody={(v) => patch({ box2Body: v })} />
+          <div className="section-title" style={{ marginTop: 10 }}>Box (rename the header)</div>
           <BoxEditor headerValue={card.box3Title} onHeader={(v) => patch({ box3Title: v })} bodyValue={card.box3Body} onBody={(v) => patch({ box3Body: v })} />
         </>
       )}

@@ -32,10 +32,6 @@ export interface ProfileCard {
   textColor: string;
   nameColor: string;
   borderColor: string;
-  box1Title: string;
-  box1Body: string;
-  box2Title: string;
-  box2Body: string;
   box3Title: string;
   box3Body: string;
 }
