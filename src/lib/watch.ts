@@ -36,13 +36,18 @@ export interface WatchTitle {
   // Absent until 0017_tv_journal.sql has been run.
   review?: string;
   starred?: boolean;
-  rewatches?: number;
+  times_watched?: number;
   runtime_minutes?: number | null;
   reviewed_at?: string | null;
   finished_at?: string | null;
 }
 
 export type WatchRow = WatchTitle & { watchedCount: number };
+
+// Anything marked Watched counts as once, without having to press +.
+export function timesWatched(title: WatchTitle) {
+  return Math.max(title.times_watched ?? 0, title.status === "completed" ? 1 : 0);
+}
 
 function db() {
   if (!supabase) throw new Error("Supabase is not configured.");
@@ -52,8 +57,8 @@ function db() {
 // The tab ships before the SQL is run, so say what's missing instead of failing blankly.
 function fail(error: { code?: string; message: string }): never {
   // Missing table, or missing column from an older version of the SQL.
-  if (error.code === "PGRST204" && error.message.includes("rewatches")) {
-    throw new Error("Rewatches aren't set up yet: run 0018_rewatches.sql in Supabase.");
+  if (error.code === "PGRST204" && error.message.includes("times_watched")) {
+    throw new Error("Times watched isn't set up yet: run 0018_times_watched.sql in Supabase.");
   }
   if (error.code === "PGRST204" && /review|starred|runtime/.test(error.message)) {
     throw new Error("Blurbs and stars aren't set up yet: run 0017_tv_journal.sql in Supabase.");
@@ -135,7 +140,7 @@ export async function addWatchTitle(userId: string, result: SearchResult): Promi
 
 export async function updateWatchTitle(
   id: string,
-  patch: Partial<Pick<WatchTitle, "status" | "rating" | "review" | "starred" | "rewatches" | "runtime_minutes" | "episode_count" | "season_episodes">>,
+  patch: Partial<Pick<WatchTitle, "status" | "rating" | "review" | "starred" | "times_watched" | "runtime_minutes" | "episode_count" | "season_episodes">>,
 ) {
   const { error } = await db().from("watch_titles").update(patch).eq("id", id);
   if (error) fail(error);

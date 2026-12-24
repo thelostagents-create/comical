@@ -6,6 +6,7 @@ import {
   fetchEpisodeHistory,
   fetchTitleInfo,
   fetchWatchList,
+  timesWatched,
   updateWatchTitle,
   type EpisodeRead,
   type WatchRow,
@@ -23,13 +24,11 @@ const NOTE = { fontSize: 12, color: "var(--text-dim)", margin: "8px 0 0" };
 
 const message = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong.");
 
-// How many times a title's running time counts. A show counts each ticked
-// episode, plus every episode again per rewatch.
+// How many times a title's running time counts. For a show that is episodes:
+// the ticked ones, or every episode for each time through, whichever is more.
 function plays(r: WatchRow) {
-  const again = r.rewatches ?? 0;
-  if (r.kind === "tv") return r.watchedCount + again * (r.episode_count ?? 0);
-  // Rewatching a movie means it was watched, whatever its status says now.
-  return again > 0 ? again + 1 : r.status === "completed" ? 1 : 0;
+  const times = timesWatched(r);
+  return r.kind === "tv" ? Math.max(r.watchedCount, times * (r.episode_count ?? 0)) : times;
 }
 
 function Stat({ value, label }: { value: number | string; label: string }) {

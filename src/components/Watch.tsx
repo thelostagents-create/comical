@@ -10,6 +10,7 @@ import {
   removeWatchTitle,
   searchTitles,
   setEpisodesWatched,
+  timesWatched,
   updateWatchTitle,
   WATCH_STATUS_LABELS,
   type SearchResult,
@@ -256,15 +257,15 @@ function TitleDetail({ titleId, onBack }: { titleId: string; onBack: () => void 
     }
   }
 
-  async function setRewatches(rewatches: number) {
+  async function setTimesWatched(times: number) {
     if (!title) return;
-    const before = title.rewatches ?? 0;
+    const before = title.times_watched ?? 0;
     setError("");
-    setTitle({ ...title, rewatches });
+    setTitle({ ...title, times_watched: times });
     try {
-      await updateWatchTitle(titleId, { rewatches });
+      await updateWatchTitle(titleId, { times_watched: times });
     } catch (e) {
-      setTitle((t) => (t ? { ...t, rewatches: before } : t));
+      setTitle((t) => (t ? { ...t, times_watched: before } : t));
       setError(message(e));
     }
   }
@@ -336,18 +337,18 @@ function TitleDetail({ titleId, onBack }: { titleId: string; onBack: () => void 
             </div>
 
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 12 }}>
-              <span style={{ fontSize: 13 }}>Times rewatched</span>
+              <span style={{ fontSize: 13 }}>Times watched</span>
               <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
                 <button
                   className="icon-btn"
-                  disabled={!title.rewatches}
-                  onClick={() => setRewatches((title.rewatches ?? 0) - 1)}
-                  aria-label="One fewer rewatch"
+                  disabled={timesWatched(title) <= (title.status === "completed" ? 1 : 0)}
+                  onClick={() => setTimesWatched(timesWatched(title) - 1)}
+                  aria-label="Watched one time fewer"
                 >
                   −
                 </button>
-                <b style={{ minWidth: 20, textAlign: "center" }}>{title.rewatches ?? 0}</b>
-                <button className="icon-btn" onClick={() => setRewatches((title.rewatches ?? 0) + 1)} aria-label="One more rewatch">
+                <b style={{ minWidth: 20, textAlign: "center" }}>{timesWatched(title)}</b>
+                <button className="icon-btn" onClick={() => setTimesWatched(timesWatched(title) + 1)} aria-label="Watched one more time">
                   +
                 </button>
               </div>
