@@ -17,6 +17,7 @@ import { Icon } from "./components/Icons";
 import { fetchUnreadNotificationCount } from "./lib/data";
 import { getThemeMode, setThemeMode, type ThemeMode } from "./theme";
 import type { JournalKind } from "./lib/journalPrefs";
+import { useSyncJournalCovers } from "./lib/useJournalCover";
 import type { Profile as ProfileType } from "./types";
 
 export type View =
@@ -37,6 +38,7 @@ function Shell() {
   const [showAdmin, setShowAdmin] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
   const [mode, setMode] = useState<ThemeMode>(getThemeMode());
+  useSyncJournalCovers();
 
   useEffect(() => {
     if (!profile) return;

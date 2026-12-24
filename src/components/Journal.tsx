@@ -116,7 +116,7 @@ export default function Journal({
   return (
     <div>
       <div className="detail-header">
-        <button className="back" onClick={onBack}>
+        <button className="back" onClick={onBack} aria-label="Back">
           <Icon name="back" />
         </button>
         <div className="page-title" style={{ margin: 0 }}>

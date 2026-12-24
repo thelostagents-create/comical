@@ -19,17 +19,33 @@ export function useJournalCover(journal: JournalKind, owner?: Profile) {
     try {
       await updateProfile(profile.id, { [column]: url });
       await refreshProfile();
+      // The profile has it now; a copy left here could show up for another account.
+      setLocalCover(null, journal);
     } catch {
       // Still saved in this browser.
     }
   }
 
-  useEffect(() => {
-    // Covers picked before they were stored on the profile.
-    const local = getLocalCover(journal);
-    if (isSelf && profile?.[column] === null && local) save(local);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
   return { cover, save, isSelf };
+}
+
+// Covers picked before they were stored on the profile are only in this browser.
+// Moving them over when the app opens is what lets other people see them.
+export function useSyncJournalCovers() {
+  const { profile, refreshProfile } = useAuth();
+
+  useEffect(() => {
+    if (!profile) return;
+    const journals = (["comics", "tv"] as const).filter(
+      (journal) => profile[COVER_COLUMNS[journal]] === null && getLocalCover(journal),
+    );
+    if (journals.length === 0) return;
+    async function move() {
+      const covers = journals.map((journal) => [COVER_COLUMNS[journal], getLocalCover(journal)!]);
+      await updateProfile(profile!.id, Object.fromEntries(covers));
+      await refreshProfile();
+      journals.forEach((journal) => setLocalCover(null, journal));
+    }
+    move().catch(() => {}); // Still in this browser, so it's tried again next time.
+  }, [profile, refreshProfile]);
 }
