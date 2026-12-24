@@ -165,7 +165,7 @@ export default function EditProfileModal({
             <input value={card.title} onChange={(e) => patch({ title: e.target.value })} placeholder={`${nickname.trim() || initial.username}'s profile`} maxLength={40} />
           </label>
           <label className="field">
-            <span>Status line (shown under your picture and banner)</span>
+            <span>Status line (shown under the header)</span>
             <input value={card.blurb} onChange={(e) => patch({ blurb: e.target.value })} placeholder="e.g. reading comics :D" maxLength={60} />
           </label>
 
