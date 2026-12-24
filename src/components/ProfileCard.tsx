@@ -82,19 +82,19 @@ export default function ProfileCard({
       )}
 
       <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
-        <div style={{ flex: "0 0 auto", maxWidth: "50%", display: "flex", flexDirection: "column", alignItems: "center", gap: 4 }}>
+        <div style={{ flex: "0 0 44%", maxWidth: 150, minWidth: 0, display: "flex", flexDirection: "column", alignItems: "center" }}>
           {profile.avatar_url ? (
             <img
               src={profile.avatar_url}
               alt=""
-              style={{ width: 96, height: 96, borderRadius: 18, objectFit: "cover", border: `2px solid ${card.accentColor}` }}
+              style={{ width: 108, height: 108, borderRadius: 20, objectFit: "cover", border: `2px solid ${card.accentColor}` }}
             />
           ) : (
             <div
               style={{
-                width: 96,
-                height: 96,
-                borderRadius: 18,
+                width: 108,
+                height: 108,
+                borderRadius: 20,
                 border: `2px solid ${card.accentColor}`,
                 display: "flex",
                 alignItems: "center",
@@ -111,8 +111,8 @@ export default function ProfileCard({
               maxWidth: "100%",
               fontWeight: 700,
               color: card.nameColor,
-              // Long names shrink so they stay on one line beside the banner.
-              fontSize: profile.username.length > 14 ? 12 : 16,
+              // Sized to roughly fill the column on one line, whatever the length.
+              fontSize: Math.min(19, Math.max(11, Math.floor(210 / (profile.username.length + 1)))),
               lineHeight: "20px",
               overflow: "hidden",
               textOverflow: "ellipsis",
