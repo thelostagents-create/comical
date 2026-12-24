@@ -280,7 +280,8 @@ and favorite-character runs will simply stay empty for them.
    once. Characters already in your catalog don't re-cost a request, and
    issues past the first 25 still import fine, just without character
    data. A comic that was imported with only some of its issues has a "Get
-   missing issues" button at the bottom of its page.
+   missing issues" button above its issue list, and "Get more
+   characters" next to it looks up the next 25 issues that have none.
 
 ### Data model
 

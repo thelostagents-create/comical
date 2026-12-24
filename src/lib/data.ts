@@ -768,19 +768,66 @@ export async function searchComicVine(query: string): Promise<ComicVineVolume[]>
 
 export async function getComicVineVolume(
   id: string,
-  { characters = true } = {},
-): Promise<{ volume: ComicVineVolume | null; issues: ComicVineIssue[]; characterFetchWarning: string | null }> {
-  return invokeComicVine(`resource=volume&id=${encodeURIComponent(id)}${characters ? "" : "&characters=0"}`);
+  { characters = true, only }: { characters?: boolean; only?: string[] } = {},
+): Promise<{
+  volume: ComicVineVolume | null;
+  issues: ComicVineIssue[];
+  lookedUp?: string[];
+  characterFetchWarning: string | null;
+}> {
+  const extra = (characters ? "" : "&characters=0") + (only ? `&only=${encodeURIComponent(only.join(","))}` : "");
+  return invokeComicVine(`resource=volume&id=${encodeURIComponent(id)}${extra}`);
+}
+
+// Fetching a character's photo costs its own Comic Vine request — cap how
+// many *new* characters one call will fetch one for, so a run with a huge
+// cast can't blow through the rate limit by itself. The rest get a photo on a
+// later call that references them, per findOrCreateComicVineCharacter.
+const MAX_NEW_CHARACTER_IMAGE_FETCHES = 15;
+
+export async function saveIssueCharacters(
+  entries: { issueId: string; characters: ComicVineIssue["characters"] }[],
+  publisher: string,
+  userId: string,
+) {
+  const cache = new Map<string, string>(); // comicvineId -> character id
+  let imageFetches = 0;
+  for (const { issueId, characters } of entries) {
+    const characterIds = await Promise.all(
+      characters.map(async (c) => {
+        let characterId = cache.get(c.comicvineId);
+        if (!characterId) {
+          const fetchImage = imageFetches < MAX_NEW_CHARACTER_IMAGE_FETCHES;
+          if (fetchImage) imageFetches += 1;
+          const character = await findOrCreateComicVineCharacter({
+            comicvineId: c.comicvineId,
+            name: c.name,
+            publisher,
+            created_by: userId,
+            fetchImage,
+          });
+          characterId = character.id;
+          cache.set(c.comicvineId, characterId);
+        }
+        return characterId;
+      }),
+    );
+    await linkIssueCharacters(issueId, characterIds);
+  }
 }
 
 // Series don't store their Comic Vine id, but the cover URL came straight from
 // the volume, so it identifies the right one among same-named runs.
-export async function addMissingIssues(series: Series, userId: string): Promise<string> {
+async function findComicVineVolume(series: Series): Promise<ComicVineVolume | null> {
   const results = await searchComicVine(series.title);
   const sameRun = results.filter(
     (v) => v.name === series.title && v.startYear === series.start_year && v.publisher === series.publisher,
   );
-  const volume = results.find((v) => v.imageUrl === series.cover_url) ?? (sameRun.length === 1 ? sameRun[0] : null);
+  return results.find((v) => v.imageUrl === series.cover_url) ?? (sameRun.length === 1 ? sameRun[0] : null);
+}
+
+export async function addMissingIssues(series: Series, userId: string): Promise<string> {
+  const volume = await findComicVineVolume(series);
   if (!volume) return "Couldn't find this comic on Comic Vine.";
 
   const { issues } = await getComicVineVolume(volume.id, { characters: false });
@@ -793,6 +840,48 @@ export async function addMissingIssues(series: Series, userId: string): Promise<
     return `${added} The comicvine function on Supabase needs updating to get the rest.`;
   }
   return created.length ? added : "No missing issues found.";
+}
+
+// Looks up characters for the next batch of issues that have none yet. `tried`
+// collects what was already checked this visit, so an issue Comic Vine lists no
+// characters for isn't asked about again on the next tap.
+export async function addMoreCharacters(series: Series, userId: string, tried: Set<string>): Promise<string> {
+  const [issues, links] = await Promise.all([
+    listIssues(series.id),
+    fetchAllRows<{ issue_id: string }>((from, to) =>
+      db()
+        .from("issue_characters")
+        .select("issue_id, issues!inner(series_id)")
+        .eq("issues.series_id", series.id)
+        .order("issue_id")
+        .order("character_id")
+        .range(from, to),
+    ),
+  ]);
+  const linked = new Set(links.map((l) => l.issue_id));
+  const pending = issues.filter((i) => !linked.has(i.id) && !tried.has(i.id));
+  if (pending.length === 0) return "No more issues to check.";
+
+  const volume = await findComicVineVolume(series);
+  if (!volume) return "Couldn't find this comic on Comic Vine.";
+
+  const batch = pending.slice(0, 25);
+  const res = await getComicVineVolume(volume.id, { only: batch.map((i) => i.issue_number) });
+  if (!res.lookedUp) return "The comicvine function on Supabase needs updating first.";
+
+  const lookedUp = new Set(res.lookedUp);
+  const byNumber = new Map(res.issues.map((i) => [i.issueNumber, i]));
+  // Issues Comic Vine doesn't list at all count as checked too.
+  const checked = batch.filter((i) => lookedUp.has(i.issue_number) || !byNumber.has(i.issue_number));
+  await saveIssueCharacters(
+    checked.map((i) => ({ issueId: i.id, characters: byNumber.get(i.issue_number)?.characters ?? [] })),
+    volume.publisher,
+    userId,
+  );
+  checked.forEach((i) => tried.add(i.id));
+
+  const summary = `Checked ${checked.length} ${checked.length === 1 ? "issue" : "issues"}, ${pending.length - checked.length} left.`;
+  return res.characterFetchWarning ? `${summary} Comic Vine stopped early: ${res.characterFetchWarning}` : summary;
 }
 
 export interface ComicVineCharacter {

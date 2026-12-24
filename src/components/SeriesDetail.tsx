@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAuth } from "../auth";
 import {
   addMissingIssues,
+  addMoreCharacters,
   addToLibrary,
   fetchMyRating,
   fetchRatingSummary,
@@ -47,7 +48,8 @@ export default function SeriesDetail({
   const [showRate, setShowRate] = useState(false);
   const [addedBy, setAddedBy] = useState<Profile | null>(null);
   const [readerCount, setReaderCount] = useState(0);
-  const [fetching, setFetching] = useState(false);
+  const [fetching, setFetching] = useState<"issues" | "characters" | null>(null);
+  const triedIssues = useRef(new Set<string>());
   const [fetchNote, setFetchNote] = useState("");
   const { message, show } = useToast();
 
@@ -113,18 +115,22 @@ export default function SeriesDetail({
     await setLibraryStarred(entry.id, starred);
   }
 
-  async function handleGetMissing() {
+  async function handleFetch(kind: "issues" | "characters") {
     if (!profile || !series) return;
-    setFetching(true);
+    setFetching(kind);
     setFetchNote("");
     try {
-      const note = await addMissingIssues(series, profile.id);
+      const note =
+        kind === "issues"
+          ? await addMissingIssues(series, profile.id)
+          : await addMoreCharacters(series, profile.id, triedIssues.current);
       setIssues(await listIssues(seriesId));
       setFetchNote(note);
     } catch (e) {
-      setFetchNote(e instanceof Error ? e.message : "Couldn't reach Comic Vine.");
+      const message = e instanceof Error ? e.message : "Couldn't reach Comic Vine.";
+      setFetchNote(`${message} If you've done a lot of imports, try again in an hour.`);
     } finally {
-      setFetching(false);
+      setFetching(null);
     }
   }
 
@@ -224,6 +230,20 @@ export default function SeriesDetail({
         issues {issues.length > 0 && `· ${readCount}/${issues.length} read`}
       </div>
 
+      {series.cover_url?.includes("comicvine") && (
+        <div style={{ textAlign: "center", marginBottom: 12 }}>
+          <div style={{ display: "flex", gap: 8, justifyContent: "center", flexWrap: "wrap" }}>
+            <button className="btn-secondary" disabled={fetching !== null} onClick={() => handleFetch("issues")}>
+              {fetching === "issues" ? "Checking Comic Vine…" : "Get missing issues"}
+            </button>
+            <button className="btn-secondary" disabled={fetching !== null} onClick={() => handleFetch("characters")}>
+              {fetching === "characters" ? "Getting characters…" : "Get more characters"}
+            </button>
+          </div>
+          {fetchNote && <div className="sub" style={{ marginTop: 8 }}>{fetchNote}</div>}
+        </div>
+      )}
+
       <div className="card">
         {issues.length === 0 && <div className="empty">No issues logged yet.</div>}
         {issues.map((issue) => (
@@ -240,15 +260,6 @@ export default function SeriesDetail({
           </div>
         ))}
       </div>
-
-      {series.cover_url?.includes("comicvine") && (
-        <div style={{ textAlign: "center", marginTop: 12 }}>
-          <button className="btn-secondary" disabled={fetching} onClick={handleGetMissing}>
-            {fetching ? "Checking Comic Vine…" : "Get missing issues"}
-          </button>
-          {fetchNote && <div className="sub" style={{ marginTop: 8 }}>{fetchNote}</div>}
-        </div>
-      )}
 
       <Toast message={message} />
 

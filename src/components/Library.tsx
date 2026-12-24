@@ -6,9 +6,8 @@ import {
   createSeries,
   fetchLibrary,
   fetchRecentSeries,
-  findOrCreateComicVineCharacter,
   getComicVineVolume,
-  linkIssueCharacters,
+  saveIssueCharacters,
   searchComicVine,
   searchSeries,
   upsertRating,
@@ -22,13 +21,6 @@ import { Icon } from "./Icons";
 import Modal from "./Modal";
 import RatingStars from "./RatingStars";
 import { Toast, useToast } from "./Toast";
-
-// Fetching a character's photo costs its own Comic Vine request — cap how
-// many *new* characters a single import will fetch one for, so a run with a
-// huge cast can't blow through the rate limit by itself. Characters beyond
-// this just import without a photo (still gets backfilled on a later import
-// that references them, per findOrCreateComicVineCharacter).
-const MAX_NEW_CHARACTER_IMAGE_FETCHES = 15;
 
 const FILTERS: Array<LibraryStatus | "all"> = ["all", "reading", "plan_to_read", "completed", "dropped"];
 const LIBRARY_PAGE_SIZE = 50;
@@ -254,8 +246,6 @@ function AddSeriesModal({ onClose, onAdded }: { onClose: () => void; onAdded: ()
         start_year: volume.startYear,
         created_by: profile.id,
       });
-      const characterCache = new Map<string, string>(); // comicvineId -> character id
-      let newCharacterImageFetches = 0;
       const created = await createIssues(
         issues.map((issue) => ({
           series_id: series.id,
@@ -266,32 +256,14 @@ function AddSeriesModal({ onClose, onAdded }: { onClose: () => void; onAdded: ()
         })),
       );
       const issueIds = new Map(created.map((i) => [i.issue_number, i.id]));
-      for (const issue of issues) {
-        const issueId = issueIds.get(issue.issueNumber);
-        if (!issueId) continue;
-        if (issue.characters.length > 0) {
-          const characterIds = await Promise.all(
-            issue.characters.map(async (c) => {
-              let characterId = characterCache.get(c.comicvineId);
-              if (!characterId) {
-                const fetchImage = newCharacterImageFetches < MAX_NEW_CHARACTER_IMAGE_FETCHES;
-                if (fetchImage) newCharacterImageFetches += 1;
-                const character = await findOrCreateComicVineCharacter({
-                  comicvineId: c.comicvineId,
-                  name: c.name,
-                  publisher: volume.publisher,
-                  created_by: profile.id,
-                  fetchImage,
-                });
-                characterId = character.id;
-                characterCache.set(c.comicvineId, characterId);
-              }
-              return characterId;
-            }),
-          );
-          await linkIssueCharacters(issueId, characterIds);
-        }
-      }
+      await saveIssueCharacters(
+        issues.flatMap((issue) => {
+          const issueId = issueIds.get(issue.issueNumber);
+          return issueId ? [{ issueId, characters: issue.characters }] : [];
+        }),
+        volume.publisher,
+        profile.id,
+      );
       setChosen(series);
       setStep("rate");
     } catch (e) {

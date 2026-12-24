@@ -152,24 +152,21 @@ Deno.serve(async (req) => {
         .sort((a, b) => parseFloat(a.issueNumber) - parseFloat(b.issueNumber));
       // characters=0 skips the per-issue lookups when only the list is needed.
       const lookupCount = url.searchParams.get("characters") === "0" ? 0 : MAX_ISSUES_WITH_CHARACTERS;
-      const lookupRefs = issueRefs.slice(0, lookupCount);
+      // only=1,2,3 looks up those issue numbers instead of the first few.
+      const only = url.searchParams.get("only");
+      const lookupRefs = only
+        ? issueRefs.filter((ref) => only.split(",").includes(ref.issueNumber)).slice(0, MAX_ISSUES_WITH_CHARACTERS)
+        : issueRefs.slice(0, lookupCount);
 
-      const issues: { id: string; issueNumber: string; title: string; characters: { comicvineId: string; name: string }[] }[] = [];
+      const found = new Map<number, { comicvineId: string; name: string }[]>();
       let characterFetchWarning: string | null = null;
       let rateLimited = false;
-      for (let i = 0; i < lookupRefs.length; i += ISSUE_DETAIL_BATCH_SIZE) {
-        if (rateLimited) {
-          // Stop spending more of an already-exhausted quota — the rest of
-          // this volume's issues just import with no character data.
-          issues.push(
-            ...lookupRefs.slice(i).map((ref) => ({ id: String(ref.id), issueNumber: ref.issueNumber, title: ref.title, characters: [] })),
-          );
-          break;
-        }
+      // Once the quota is exhausted, stop spending it — the remaining issues
+      // just come back with no character data.
+      for (let i = 0; i < lookupRefs.length && !rateLimited; i += ISSUE_DETAIL_BATCH_SIZE) {
         if (i > 0) await delay(BATCH_DELAY_MS);
-        const batch = lookupRefs.slice(i, i + ISSUE_DETAIL_BATCH_SIZE);
-        const detailed = await Promise.all(
-          batch.map(async (ref) => {
+        await Promise.all(
+          lookupRefs.slice(i, i + ISSUE_DETAIL_BATCH_SIZE).map(async (ref) => {
             try {
               const issueUrl = new URL(`${COMICVINE_BASE}/issue/4000-${ref.id}/`);
               issueUrl.searchParams.set("api_key", apiKey);
@@ -177,31 +174,28 @@ Deno.serve(async (req) => {
               issueUrl.searchParams.set("field_list", "id,issue_number,name,character_credits");
               const data = await fetchComicVine(issueUrl);
               const detail = data.results as CvIssueDetailRaw | undefined;
-              return {
-                id: String(ref.id),
-                issueNumber: ref.issueNumber,
-                title: ref.title,
-                characters: (detail?.character_credits ?? []).map((c) => ({ comicvineId: String(c.id), name: c.name })),
-              };
+              found.set(ref.id, (detail?.character_credits ?? []).map((c) => ({ comicvineId: String(c.id), name: c.name })));
             } catch (err) {
-              // A single issue's detail lookup failing shouldn't sink the
-              // whole import — it just imports with no character data for
-              // that issue. The first failure's reason is still reported
-              // back so it doesn't fail completely silently.
+              // A single issue's lookup failing shouldn't sink the whole
+              // request. The first failure's reason is still reported back
+              // so it doesn't fail completely silently.
               const message = err instanceof Error ? err.message : "Character lookup failed";
               if (!characterFetchWarning) characterFetchWarning = message;
               if (message.includes("rate limit")) rateLimited = true;
-              return { id: String(ref.id), issueNumber: ref.issueNumber, title: ref.title, characters: [] };
             }
           }),
         );
-        issues.push(...detailed);
       }
-      issues.push(
-        ...issueRefs.slice(lookupCount).map((ref) => ({ id: String(ref.id), issueNumber: ref.issueNumber, title: ref.title, characters: [] })),
-      );
 
-      return json({ volume: mapVolume(v), issues, characterFetchWarning });
+      const issues = issueRefs.map((ref) => ({
+        id: String(ref.id),
+        issueNumber: ref.issueNumber,
+        title: ref.title,
+        characters: found.get(ref.id) ?? [],
+      }));
+      const lookedUp = issueRefs.filter((ref) => found.has(ref.id)).map((ref) => ref.issueNumber);
+
+      return json({ volume: mapVolume(v), issues, lookedUp, characterFetchWarning });
     }
 
     if (resource === "character") {
