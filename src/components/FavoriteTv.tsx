@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useAuth } from "../auth";
 import { updateProfile } from "../lib/data";
 import { withCardDefaults } from "../lib/profileCard";
 import { fetchWatchList, type WatchRow } from "../lib/watch";
@@ -24,6 +25,7 @@ export default function FavoriteTv({
 }) {
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState("");
+  const { refreshProfile } = useAuth();
   const picks = profile.card?.favoriteTv ?? [];
 
   async function save(next: FavoriteTvPick[]) {
@@ -32,6 +34,8 @@ export default function FavoriteTv({
     onChange({ ...profile, card });
     try {
       await updateProfile(profile.id, { card });
+      // The TV tab reads the signed-in profile, so it needs the new picks too.
+      await refreshProfile();
     } catch {
       onChange(profile);
       setError("Couldn't save that. Try again.");

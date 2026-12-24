@@ -40,7 +40,10 @@ export interface ProfileCard {
   box3Body: string;
   // Not card styling, but kept here so it needs no column of its own.
   favoriteTv?: FavoriteTvPick[];
+  savedThemes?: (ThemeColors | null)[];
 }
+
+export type ThemeColors = Pick<ProfileCard, "bgColor" | "cardColor" | "accentColor" | "textColor" | "borderColor">;
 
 export interface FavoriteTvPick {
   id: string;

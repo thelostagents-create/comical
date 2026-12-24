@@ -100,6 +100,8 @@ readers to see their activity — a Goodreads-style tracker for comics.
   (shown below favorite TV), picked only from comics already in *your own
   library* (not the whole shared catalog) — search and tap, no ad-hoc
   creation. Tap a favorite to open that series.
+- **Theme save slots** — in the custom profile editor, keep up to 3 sets of
+  card colors and switch between them.
 - **Customizable profile** — a banner image behind your avatar, an avatar
   photo (paste a URL or upload), a nickname shown above your @username
   (falls back to your username if left blank), and a free-text "fandoms"

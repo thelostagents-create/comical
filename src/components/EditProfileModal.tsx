@@ -5,6 +5,7 @@ import type { Profile, ProfileCard as ProfileCardData } from "../types";
 import ImageField from "./ImageField";
 import Modal from "./Modal";
 import ProfileCard from "./ProfileCard";
+import ThemeSlots from "./ThemeSlots";
 
 export type ProfilePatch = Pick<Profile, "bio" | "avatar_url" | "banner_url" | "fandoms" | "nickname"> & {
   card: ProfileCardData;
@@ -180,6 +181,8 @@ export default function EditProfileModal({
             <HexField label="Border" value={card.borderColor} onChange={(v) => patch({ borderColor: v })} />
             <div style={{ flex: 1 }} />
           </div>
+
+          <ThemeSlots card={card} onChange={patch} />
 
           <div className="section-title" style={{ marginTop: 10 }}>Box (rename the header)</div>
           <BoxEditor headerValue={card.box3Title} onHeader={(v) => patch({ box3Title: v })} bodyValue={card.box3Body} onBody={(v) => patch({ box3Body: v })} />
