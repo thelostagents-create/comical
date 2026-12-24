@@ -65,22 +65,6 @@ export default function ProfileCard({
         {card.title || `${name}'s profile`}
       </div>
 
-      {card.blurb && (
-        <div
-          style={{
-            background: card.cardColor,
-            border: `1px solid ${card.borderColor}`,
-            borderRadius: 10,
-            padding: "7px 12px",
-            marginBottom: 10,
-            fontWeight: 600,
-            fontSize: 13,
-          }}
-        >
-          {card.blurb}
-        </div>
-      )}
-
       <div style={{ display: "flex", gap: 12 }}>
         {profile.avatar_url ? (
           <img
@@ -112,6 +96,22 @@ export default function ProfileCard({
           )}
         </div>
       </div>
+
+      {card.blurb && (
+        <div
+          style={{
+            background: card.cardColor,
+            border: `1px solid ${card.borderColor}`,
+            borderRadius: 10,
+            padding: "7px 12px",
+            marginTop: 12,
+            fontWeight: 600,
+            fontSize: 13,
+          }}
+        >
+          {card.blurb}
+        </div>
+      )}
 
       <div style={{ marginTop: 12 }}>
         <Box title={card.box3Title} body={card.box3Body} card={card} empty="…" />
