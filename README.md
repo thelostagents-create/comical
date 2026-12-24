@@ -84,6 +84,10 @@ readers to see their activity — a Goodreads-style tracker for comics.
   You're notified when someone reacts to or replies to your Fandom post, or
   follows you (never for your own actions on your own stuff). Tap the bell
   to see recent activity and jump to it; opening the list marks it read.
+- **TV** — a separate tab for movies and shows (data from TMDB): search and
+  add, set a status, rate out of 5, and tick off episodes season by season.
+  Needs `0016_watch.sql` and the `tmdb` edge function (deploy it, then add a
+  `TMDB_API_KEY` secret from your TMDB account settings).
 - **Favorite comics** — pick up to 3 favorite series on your profile
   (shown above favorite characters), picked only from comics already in
   *your own library* (not the whole shared catalog) — search and tap, no
@@ -166,10 +170,11 @@ src/
     characterImagePrefs.ts # per-device character photo overrides (localStorage)
     contentFilter.ts       # profanity/slur check for user-submitted text
     format.ts              # shared display helpers (timeAgo)
-  App.tsx               # tab shell (Library / Fandom / Discover / Feed / Profile)
+  App.tsx               # tab shell (Library / TV / Fandom / Discover / Feed / Profile)
   components/
     AuthGate.tsx         # login/signup screen, gates the app on a session
     Library.tsx          # your shelf + add-series flow (search/Comic Vine + rate)
+    Watch.tsx             # TV tab — movies, shows, episode tracking
     Journal.tsx           # pinned "My Journal" — stats, top characters, blurbs
     SeriesDetail.tsx      # series info, status, rating, issue list + add issue
     Discover.tsx          # browse Comics / Characters
@@ -226,7 +231,8 @@ This app requires a Supabase project — there's no local/offline mode.
    `supabase/migrations/0014_series_start_year.sql` (adds `start_year` to
    `series`), then `supabase/migrations/0015_profile_card.sql` (adds a
    `card` jsonb column to `profiles`, for the hypercustomizable profile
-   card).
+   card), then `supabase/migrations/0016_watch.sql` (`watch_titles` and
+   `watched_episodes`, for the TV tab).
 3. **To use the admin panel**, make yourself an admin once via the SQL
    editor (there's no in-app way to grant the first admin):
    ```sql

@@ -8,6 +8,7 @@ import Feed from "./components/Feed";
 import Profile from "./components/Profile";
 import SeriesDetail from "./components/SeriesDetail";
 import Journal from "./components/Journal";
+import Watch from "./components/Watch";
 import AccentPicker from "./components/AccentPicker";
 import AdminPanel from "./components/AdminPanel";
 import NotificationsPanel from "./components/NotificationsPanel";
@@ -17,6 +18,7 @@ import { getThemeMode, setThemeMode, type ThemeMode } from "./theme";
 
 export type View =
   | { tab: "library" }
+  | { tab: "tv"; titleId?: string }
   | { tab: "fandom" }
   | { tab: "discover" }
   | { tab: "feed" }
@@ -69,6 +71,8 @@ function Shell() {
     body = <Journal onBack={() => setView(view.from)} onOpenSeries={openSeries} />;
   } else if (view.tab === "library") {
     body = <Library onOpenSeries={openSeries} onOpenJournal={openJournal} />;
+  } else if (view.tab === "tv") {
+    body = <Watch titleId={view.titleId} onOpen={(titleId) => setView({ tab: "tv", titleId })} />;
   } else if (view.tab === "fandom") {
     body = <Fandom />;
   } else if (view.tab === "discover") {
@@ -128,6 +132,10 @@ function Shell() {
         <button className={tab === "library" ? "active" : ""} onClick={() => setView({ tab: "library" })}>
           <Icon name="library" />
           <span>Library</span>
+        </button>
+        <button className={tab === "tv" ? "active" : ""} onClick={() => setView({ tab: "tv" })}>
+          <Icon name="tv" />
+          <span>TV</span>
         </button>
         <button className={tab === "fandom" ? "active" : ""} onClick={() => setView({ tab: "fandom" })}>
           <Icon name="sparkle" />

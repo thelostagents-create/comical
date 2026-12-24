@@ -1,0 +1,152 @@
+// The TV tab's data: movies and shows from TMDB, saved per user.
+import { supabase } from "./supabase";
+
+export type WatchKind = "movie" | "tv";
+export type WatchStatus = "plan_to_watch" | "watching" | "completed" | "dropped";
+
+export const WATCH_STATUS_LABELS: Record<WatchStatus, string> = {
+  plan_to_watch: "Plan to Watch",
+  watching: "Watching",
+  completed: "Watched",
+  dropped: "Dropped",
+};
+
+export interface TmdbResult {
+  tmdbId: number;
+  kind: WatchKind;
+  title: string;
+  year: string;
+  posterUrl: string | null;
+  overview: string;
+}
+
+export interface WatchTitle {
+  id: string;
+  user_id: string;
+  tmdb_id: number;
+  kind: WatchKind;
+  title: string;
+  poster_url: string | null;
+  year: string | null;
+  overview: string;
+  episode_count: number | null;
+  status: WatchStatus;
+  rating: number | null;
+}
+
+export type WatchRow = WatchTitle & { watchedCount: number };
+
+function db() {
+  if (!supabase) throw new Error("Supabase is not configured.");
+  return supabase;
+}
+
+// The tab ships before the SQL is run, so say what's missing instead of failing blankly.
+function fail(error: { code?: string; message: string }): never {
+  if (error.code === "42P01" || error.code === "PGRST205") {
+    throw new Error("TV isn't set up yet: run 0016_watch.sql in Supabase.");
+  }
+  throw new Error(error.message);
+}
+
+async function tmdb<T>(query: string): Promise<T> {
+  const { data, error } = await db().functions.invoke(`tmdb?${query}`, { method: "GET" });
+  if (!error) return data as T;
+  const response = (error as { context?: Response }).context;
+  if (response?.status === 404) throw new Error("TV search isn't set up yet: deploy the tmdb function in Supabase.");
+  const body = await response?.json().catch(() => null);
+  throw new Error(body?.error ?? "Couldn't reach TMDB.");
+}
+
+export async function searchTmdb(query: string): Promise<TmdbResult[]> {
+  return (await tmdb<{ results: TmdbResult[] }>(`resource=search&query=${encodeURIComponent(query)}`)).results;
+}
+
+export async function fetchShow(tmdbId: number) {
+  return tmdb<{ seasons: { number: number; episodeCount: number }[]; episodeCount: number }>(
+    `resource=show&id=${tmdbId}`,
+  );
+}
+
+export async function fetchSeason(tmdbId: number, season: number) {
+  return (await tmdb<{ episodes: { number: number; name: string }[] }>(`resource=season&id=${tmdbId}&season=${season}`))
+    .episodes;
+}
+
+export async function fetchWatchList(userId: string): Promise<WatchRow[]> {
+  const { data, error } = await db()
+    .from("watch_titles")
+    .select("*, watched_episodes(count)")
+    .eq("user_id", userId)
+    .order("added_at", { ascending: false });
+  if (error) fail(error);
+  return ((data ?? []) as (WatchTitle & { watched_episodes: { count: number }[] })[]).map((row) => ({
+    ...row,
+    watchedCount: row.watched_episodes[0]?.count ?? 0,
+  }));
+}
+
+export async function getWatchTitle(id: string): Promise<WatchTitle> {
+  const { data, error } = await db().from("watch_titles").select("*").eq("id", id).single();
+  if (error) fail(error);
+  return data as WatchTitle;
+}
+
+export async function addWatchTitle(userId: string, result: TmdbResult): Promise<WatchTitle> {
+  const { data, error } = await db()
+    .from("watch_titles")
+    .insert({
+      user_id: userId,
+      tmdb_id: result.tmdbId,
+      kind: result.kind,
+      title: result.title,
+      poster_url: result.posterUrl,
+      year: result.year,
+      overview: result.overview,
+    })
+    .select()
+    .single();
+  if (error) fail(error);
+  return data as WatchTitle;
+}
+
+export async function updateWatchTitle(
+  id: string,
+  patch: Partial<Pick<WatchTitle, "status" | "rating" | "episode_count">>,
+) {
+  const { error } = await db().from("watch_titles").update(patch).eq("id", id);
+  if (error) fail(error);
+}
+
+export async function removeWatchTitle(id: string) {
+  const { error } = await db().from("watch_titles").delete().eq("id", id);
+  if (error) fail(error);
+}
+
+// Returns "season:episode" keys. Paged, since long shows pass Supabase's 1000-row limit.
+export async function fetchWatchedEpisodes(titleId: string): Promise<Set<string>> {
+  const watched = new Set<string>();
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await db()
+      .from("watched_episodes")
+      .select("season, episode")
+      .eq("title_id", titleId)
+      .order("season")
+      .order("episode")
+      .range(from, from + 999);
+    if (error) fail(error);
+    for (const row of data ?? []) watched.add(`${row.season}:${row.episode}`);
+    if ((data ?? []).length < 1000) return watched;
+  }
+}
+
+export async function setEpisodesWatched(titleId: string, season: number, episodes: number[], watched: boolean) {
+  const table = db().from("watched_episodes");
+  const { error } = watched
+    ? await table.upsert(
+        episodes.map((episode) => ({ title_id: titleId, season, episode })),
+        { onConflict: "title_id,season,episode", ignoreDuplicates: true },
+      )
+    : await table.delete().eq("title_id", titleId).eq("season", season).in("episode", episodes);
+  if (error) fail(error);
+}

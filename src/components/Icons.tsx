@@ -1,5 +1,6 @@
 type IconName =
   | "library"
+  | "tv"
   | "search"
   | "feed"
   | "user"
@@ -41,6 +42,13 @@ export function Icon({ name, size = 20 }: { name: IconName; size?: number }) {
         <svg {...common}>
           <rect x="3.5" y="3.5" width="7" height="17" rx="1.5" />
           <rect x="13.5" y="3.5" width="7" height="17" rx="1.5" />
+        </svg>
+      );
+    case "tv":
+      return (
+        <svg {...common}>
+          <rect x="3" y="7.5" width="18" height="12.5" rx="2" />
+          <polyline points="8 3 12 7.5 16 3" />
         </svg>
       );
     case "search":
