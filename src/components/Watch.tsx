@@ -237,7 +237,7 @@ function TitleDetail({ titleId, onBack }: { titleId: string; onBack: () => void 
     getWatchTitle(titleId).then(setTitle, (e) => setError(message(e)));
   }, [titleId]);
 
-  async function save(patch: Partial<Pick<WatchTitle, "status" | "rating" | "episode_count" | "season_episodes">>) {
+  async function save(patch: Partial<Pick<WatchTitle, "status" | "rating" | "episode_count" | "season_episodes" | "times_watched">>) {
     setTitle((t) => (t ? { ...t, ...patch } : t));
     try {
       await updateWatchTitle(titleId, patch);
@@ -372,6 +372,7 @@ function TitleDetail({ titleId, onBack }: { titleId: string; onBack: () => void 
           </div>
 
           {title.kind === "tv" && <Episodes title={title} onCount={save} onSeen={setSeen} />}
+          {title.kind === "movie" && <MovieRow title={title} onChange={save} />}
         </>
       )}
       <Credit />
@@ -405,6 +406,40 @@ function Blurb({ saved, onSave }: { saved: string; onSave: (review: string) => P
         </button>
       )}
     </div>
+  );
+}
+
+// A movie ticks off like a one-episode show. It's the same as marking it Watched.
+function MovieRow({
+  title,
+  onChange,
+}: {
+  title: WatchTitle;
+  onChange: (patch: Partial<Pick<WatchTitle, "status" | "times_watched">>) => void;
+}) {
+  const times = timesWatched(title, 0);
+  const watched = times > 0;
+
+  function toggle() {
+    if (!watched) return onChange({ status: "completed" });
+    if (times > 1 && !window.confirm(`Clear that you watched this ${times} times?`)) return;
+    // The count column is missing until 0018_times_watched.sql has been run.
+    onChange({ status: "plan_to_watch", ...(title.times_watched !== undefined && { times_watched: 0 }) });
+  }
+
+  return (
+    <>
+      <div className="section-title">movie · {watched ? 1 : 0}/1 watched</div>
+      <div className="card">
+        <div className="issue-row">
+          <span className="num">1</span>
+          <span className="title">{title.title}</span>
+          <button className={`read-toggle ${watched ? "read" : ""}`} onClick={toggle} aria-label="Toggle watched">
+            <Icon name="check" size={16} />
+          </button>
+        </div>
+      </div>
+    </>
   );
 }
 
