@@ -1,18 +1,18 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAuth } from "../auth";
 import {
   addWatchTitle,
   fetchSeason,
-  fetchShow,
+  fetchTitleInfo,
   fetchWatchedEpisodes,
   fetchWatchList,
   getWatchTitle,
   removeWatchTitle,
-  searchTmdb,
+  searchTitles,
   setEpisodesWatched,
   updateWatchTitle,
   WATCH_STATUS_LABELS,
-  type TmdbResult,
+  type SearchResult,
   type WatchKind,
   type WatchRow,
   type WatchStatus,
@@ -33,14 +33,16 @@ const message = (e: unknown) => (e instanceof Error ? e.message : "Something wen
 function Credit() {
   return (
     <div className="sub" style={{ textAlign: "center", fontSize: 10, opacity: 0.6, marginTop: 18 }}>
-      This product uses the TMDB API but is not endorsed or certified by TMDB.
+      Movie and TV data from OMDb (CC BY-NC 4.0)
     </div>
   );
 }
 
 function Poster({ url, title, style }: { url: string | null; title: string; style?: React.CSSProperties }) {
-  return url ? (
-    <img className="cover" src={url} alt="" loading="lazy" style={style} />
+  // Some of OMDb's poster links are dead.
+  const [broken, setBroken] = useState(false);
+  return url && !broken ? (
+    <img className="cover" src={url} alt="" loading="lazy" style={style} onError={() => setBroken(true)} />
   ) : (
     <div className="cover" style={style}>
       {title.slice(0, 2).toUpperCase()}
@@ -132,34 +134,37 @@ function AddModal({
 }) {
   const { profile } = useAuth();
   const [query, setQuery] = useState("");
-  const [results, setResults] = useState<TmdbResult[] | null>(null);
+  const [results, setResults] = useState<SearchResult[] | null>(null);
+  const [tooMany, setTooMany] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
     let stale = false;
     setError("");
-    if (!query.trim()) {
+    if (query.trim().length < 2) {
       setResults(null);
       return;
     }
     const t = setTimeout(async () => {
       try {
-        const found = await searchTmdb(query.trim());
-        if (!stale) setResults(found);
+        const found = await searchTitles(query.trim());
+        if (stale) return;
+        setResults(found.results);
+        setTooMany(found.tooMany);
       } catch (e) {
         if (!stale) setError(message(e));
       }
-    }, 300);
+    }, 600); // OMDb allows 1,000 requests a day, so wait for a pause in typing.
     return () => {
       stale = true;
       clearTimeout(t);
     };
   }, [query]);
 
-  async function pick(result: TmdbResult) {
+  async function pick(result: SearchResult) {
     if (!profile || busy) return;
-    const existing = rows.find((r) => r.kind === result.kind && r.tmdb_id === result.tmdbId);
+    const existing = rows.find((r) => r.kind === result.kind && r.imdb_id === result.imdbId);
     if (existing) return onOpen(existing.id);
     setBusy(true);
     try {
@@ -179,7 +184,7 @@ function AddModal({
       {error && <div className="auth-error">{error}</div>}
       <div>
         {results?.map((r) => (
-          <div className="card series-row" key={`${r.kind}-${r.tmdbId}`} onClick={() => pick(r)}>
+          <div className="card series-row" key={r.imdbId} onClick={() => pick(r)}>
             <Poster url={r.posterUrl} title={r.title} />
             <div className="meta">
               <h3>{r.title}</h3>
@@ -190,7 +195,9 @@ function AddModal({
             </div>
           </div>
         ))}
-        {results?.length === 0 && <div className="empty">No matches.</div>}
+        {results?.length === 0 && (
+          <div className="empty">{tooMany ? "Type more of the title." : "No matches. Try the full title."}</div>
+        )}
       </div>
       <Credit />
     </Modal>
@@ -205,7 +212,7 @@ function TitleDetail({ titleId, onBack }: { titleId: string; onBack: () => void 
     getWatchTitle(titleId).then(setTitle, (e) => setError(message(e)));
   }, [titleId]);
 
-  async function save(patch: Partial<Pick<WatchTitle, "status" | "rating" | "episode_count">>) {
+  async function save(patch: Partial<Pick<WatchTitle, "status" | "rating" | "episode_count" | "season_episodes">>) {
     setTitle((t) => (t ? { ...t, ...patch } : t));
     try {
       await updateWatchTitle(titleId, patch);
@@ -271,7 +278,7 @@ function TitleDetail({ titleId, onBack }: { titleId: string; onBack: () => void 
             </div>
           </div>
 
-          {title.kind === "tv" && <Episodes title={title} onCount={(n) => save({ episode_count: n })} />}
+          {title.kind === "tv" && <Episodes title={title} onCount={save} />}
         </>
       )}
       <Credit />
@@ -279,24 +286,49 @@ function TitleDetail({ titleId, onBack }: { titleId: string; onBack: () => void 
   );
 }
 
-function Episodes({ title, onCount }: { title: WatchTitle; onCount: (count: number) => void }) {
+function Episodes({
+  title,
+  onCount,
+}: {
+  title: WatchTitle;
+  onCount: (patch: Pick<WatchTitle, "episode_count" | "season_episodes">) => void;
+}) {
   const [seasons, setSeasons] = useState<number[]>([]);
   const [season, setSeason] = useState<number | null>(null);
   const [episodes, setEpisodes] = useState<{ number: number; name: string }[] | null>(null);
   const [watched, setWatched] = useState<Set<string>>(new Set());
   const [error, setError] = useState("");
+  const loaded = useRef(new Map<number, ReturnType<typeof fetchSeason>>());
+
+  // Each season is requested once per visit, to go easy on OMDb's daily limit.
+  function loadSeason(n: number) {
+    let list = loaded.current.get(n);
+    if (!list) {
+      list = fetchSeason(title.imdb_id, n);
+      loaded.current.set(n, list);
+      list.catch(() => loaded.current.delete(n));
+    }
+    return list;
+  }
 
   useEffect(() => {
-    Promise.all([fetchShow(title.tmdb_id), fetchWatchedEpisodes(title.id)]).then(
-      ([show, seen]) => {
-        setWatched(seen);
-        setSeasons(show.seasons.map((s) => s.number));
-        setSeason(show.seasons[0]?.number ?? null);
-        // Keeps the list's progress bar current as new episodes come out.
-        if (show.episodeCount !== title.episode_count) onCount(show.episodeCount);
-      },
-      (e) => setError(message(e)),
-    );
+    async function load() {
+      const [info, seen] = await Promise.all([fetchTitleInfo(title.imdb_id), fetchWatchedEpisodes(title.id)]);
+      const numbers = Array.from({ length: info.seasons }, (_, i) => i + 1);
+      setWatched(seen);
+      setSeasons(numbers);
+      setSeason(numbers[0] ?? null);
+      if (numbers.length === 0) return setEpisodes([]);
+
+      // Only unseen seasons are counted, plus the latest, where new episodes appear.
+      const counts = { ...title.season_episodes };
+      const stale = numbers.filter((n) => counts[n] === undefined || n === info.seasons);
+      const lists = await Promise.all(stale.map(loadSeason));
+      stale.forEach((n, i) => (counts[n] = lists[i].length));
+      const total = Object.values(counts).reduce((sum, n) => sum + n, 0);
+      if (total !== title.episode_count) onCount({ episode_count: total, season_episodes: counts });
+    }
+    load().catch((e) => setError(message(e)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [title.id]);
 
@@ -304,14 +336,15 @@ function Episodes({ title, onCount }: { title: WatchTitle; onCount: (count: numb
     if (season === null) return;
     let stale = false;
     setEpisodes(null);
-    fetchSeason(title.tmdb_id, season).then(
+    loadSeason(season).then(
       (list) => !stale && setEpisodes(list),
       (e) => !stale && setError(message(e)),
     );
     return () => {
       stale = true;
     };
-  }, [season, title.tmdb_id]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [season, title.id]);
 
   async function mark(numbers: number[], value: boolean) {
     if (season === null) return;

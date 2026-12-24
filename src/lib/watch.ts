@@ -1,4 +1,4 @@
-// The TV tab's data: movies and shows from TMDB, saved per user.
+// The TV tab's data: movies and shows from OMDb, saved per user.
 import { supabase } from "./supabase";
 
 export type WatchKind = "movie" | "tv";
@@ -11,25 +11,25 @@ export const WATCH_STATUS_LABELS: Record<WatchStatus, string> = {
   dropped: "Dropped",
 };
 
-export interface TmdbResult {
-  tmdbId: number;
+export interface SearchResult {
+  imdbId: string;
   kind: WatchKind;
   title: string;
   year: string;
   posterUrl: string | null;
-  overview: string;
 }
 
 export interface WatchTitle {
   id: string;
   user_id: string;
-  tmdb_id: number;
+  imdb_id: string;
   kind: WatchKind;
   title: string;
   poster_url: string | null;
   year: string | null;
   overview: string;
   episode_count: number | null;
+  season_episodes: Record<string, number> | null;
   status: WatchStatus;
   rating: number | null;
 }
@@ -43,33 +43,32 @@ function db() {
 
 // The tab ships before the SQL is run, so say what's missing instead of failing blankly.
 function fail(error: { code?: string; message: string }): never {
-  if (error.code === "42P01" || error.code === "PGRST205") {
+  // Missing table, or missing column from an older version of the SQL.
+  if (["42P01", "PGRST204", "PGRST205"].includes(error.code ?? "")) {
     throw new Error("TV isn't set up yet: run 0016_watch.sql in Supabase.");
   }
   throw new Error(error.message);
 }
 
-async function tmdb<T>(query: string): Promise<T> {
-  const { data, error } = await db().functions.invoke(`tmdb?${query}`, { method: "GET" });
+async function omdb<T>(query: string): Promise<T> {
+  const { data, error } = await db().functions.invoke(`omdb?${query}`, { method: "GET" });
   if (!error) return data as T;
   const response = (error as { context?: Response }).context;
-  if (response?.status === 404) throw new Error("TV search isn't set up yet: deploy the tmdb function in Supabase.");
+  if (response?.status === 404) throw new Error("TV search isn't set up yet: deploy the omdb function in Supabase.");
   const body = await response?.json().catch(() => null);
-  throw new Error(body?.error ?? "Couldn't reach TMDB.");
+  throw new Error(body?.error ?? "Couldn't reach OMDb.");
 }
 
-export async function searchTmdb(query: string): Promise<TmdbResult[]> {
-  return (await tmdb<{ results: TmdbResult[] }>(`resource=search&query=${encodeURIComponent(query)}`)).results;
+export async function searchTitles(query: string) {
+  return omdb<{ results: SearchResult[]; tooMany: boolean }>(`resource=search&query=${encodeURIComponent(query)}`);
 }
 
-export async function fetchShow(tmdbId: number) {
-  return tmdb<{ seasons: { number: number; episodeCount: number }[]; episodeCount: number }>(
-    `resource=show&id=${tmdbId}`,
-  );
+export async function fetchTitleInfo(imdbId: string) {
+  return omdb<{ overview: string; seasons: number }>(`resource=title&id=${imdbId}`);
 }
 
-export async function fetchSeason(tmdbId: number, season: number) {
-  return (await tmdb<{ episodes: { number: number; name: string }[] }>(`resource=season&id=${tmdbId}&season=${season}`))
+export async function fetchSeason(imdbId: string, season: number) {
+  return (await omdb<{ episodes: { number: number; name: string }[] }>(`resource=season&id=${imdbId}&season=${season}`))
     .episodes;
 }
 
@@ -92,17 +91,19 @@ export async function getWatchTitle(id: string): Promise<WatchTitle> {
   return data as WatchTitle;
 }
 
-export async function addWatchTitle(userId: string, result: TmdbResult): Promise<WatchTitle> {
+export async function addWatchTitle(userId: string, result: SearchResult): Promise<WatchTitle> {
+  // Search results have no description, so it comes from the title itself.
+  const { overview } = await fetchTitleInfo(result.imdbId);
   const { data, error } = await db()
     .from("watch_titles")
     .insert({
       user_id: userId,
-      tmdb_id: result.tmdbId,
+      imdb_id: result.imdbId,
       kind: result.kind,
       title: result.title,
       poster_url: result.posterUrl,
       year: result.year,
-      overview: result.overview,
+      overview,
     })
     .select()
     .single();
@@ -112,7 +113,7 @@ export async function addWatchTitle(userId: string, result: TmdbResult): Promise
 
 export async function updateWatchTitle(
   id: string,
-  patch: Partial<Pick<WatchTitle, "status" | "rating" | "episode_count">>,
+  patch: Partial<Pick<WatchTitle, "status" | "rating" | "episode_count" | "season_episodes">>,
 ) {
   const { error } = await db().from("watch_titles").update(patch).eq("id", id);
   if (error) fail(error);
