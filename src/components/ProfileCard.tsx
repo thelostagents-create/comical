@@ -111,8 +111,8 @@ export default function ProfileCard({
               maxWidth: "100%",
               fontWeight: 700,
               color: card.nameColor,
-              // Sized to roughly fill the column on one line, whatever the length.
-              fontSize: Math.min(19, Math.max(11, Math.floor(210 / (profile.username.length + 1)))),
+              // Long names shrink further so they stay on one line.
+              fontSize: Math.min(14, Math.max(11, Math.floor(210 / (profile.username.length + 1)))),
               lineHeight: "20px",
               overflow: "hidden",
               textOverflow: "ellipsis",
