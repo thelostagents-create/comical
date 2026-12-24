@@ -36,13 +36,13 @@ export default function JournalVisibility({ journal }: { journal: JournalKind })
           Private
         </button>
       </div>
-      {!shared && (
-        <div style={{ fontSize: 12, color: "var(--text-dim)", textAlign: "center" }}>
-          {journal === "tv"
+      <div style={{ fontSize: 12, color: "var(--text-dim)", textAlign: "center" }}>
+        {shared
+          ? "Visible to others: anyone on Comical can see this journal, including your blurbs and history."
+          : journal === "tv"
             ? "Only you can see your TV journal."
             : "Hidden from your profile. Comics you read and your reviews still show in the Feed."}
-        </div>
-      )}
+      </div>
       {error && <div className="auth-error">{error}</div>}
     </div>
   );
