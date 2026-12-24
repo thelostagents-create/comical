@@ -30,7 +30,7 @@ export default function JournalVisibility({ journal }: { journal: JournalKind })
     <div style={{ marginBottom: 12 }}>
       <div className="tabs-inline" role="group" aria-label="Who can see this journal" style={{ marginBottom: 6 }}>
         <button className={shared ? "active" : ""} aria-pressed={shared} style={{ flex: 1 }} onClick={() => choose(true)}>
-          On my profile
+          Public
         </button>
         <button className={shared ? "" : "active"} aria-pressed={!shared} style={{ flex: 1 }} onClick={() => choose(false)}>
           Private

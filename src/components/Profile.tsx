@@ -222,7 +222,7 @@ export default function Profile({
                   <h3>{label}</h3>
                   {isSelf && shared !== undefined && (
                     <div className="tile-meta">
-                      <span>{shared ? "on your profile" : "private"}</span>
+                      <span>{shared ? "public" : "private"}</span>
                     </div>
                   )}
                 </div>

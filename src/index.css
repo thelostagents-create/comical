@@ -261,17 +261,16 @@ h3 {
   opacity: 0.4;
 }
 
-/* See-through gray, dark enough for white text on both pale and dark cards. */
+/* Dark or light with the viewer's mode, whatever colors the card has. */
 .follow-button {
   display: block;
-  margin: 3px auto;
+  margin: 0 auto;
   padding: 8px 32px;
   font-size: 13px;
   font-weight: 700;
-  color: #fff;
-  background: rgba(85, 85, 85, 0.72);
-  border: 2px solid rgba(255, 255, 255, 0.7);
-  box-shadow: 0 0 0 2px rgba(95, 95, 95, 0.9);
+  color: var(--text);
+  background: var(--card-hi);
+  border: 2px solid var(--text-dim);
   border-radius: 999px;
 }
 
