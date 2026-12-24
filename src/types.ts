@@ -38,6 +38,15 @@ export interface ProfileCard {
   borderColor: string;
   box3Title: string;
   box3Body: string;
+  // Not card styling, but kept here so it needs no column of its own.
+  favoriteTv?: FavoriteTvPick[];
+}
+
+export interface FavoriteTvPick {
+  id: string;
+  kind: "movie" | "tv";
+  title: string;
+  posterUrl: string | null;
 }
 
 export interface Series {
@@ -138,14 +147,6 @@ export interface FandomReaction {
   post_id: string;
   user_id: string;
   reaction: ReactionType;
-  created_at: string;
-}
-
-export interface FavoriteCharacter {
-  id: string;
-  user_id: string;
-  character_id: string;
-  image_url: string | null;
   created_at: string;
 }
 

@@ -4,7 +4,6 @@ import type {
   FandomPost,
   FandomReaction,
   FandomReply,
-  FavoriteCharacter,
   Follow,
   Issue,
   LibraryEntry,
@@ -1112,46 +1111,6 @@ export async function toggleReaction(
     if (error) throw error;
     await createNotification(postOwnerId, userId, "reaction", postId);
   }
-}
-
-// ---------------------------------------------------------------------------
-// favorite characters (a user's showcase, shown on their profile)
-// ---------------------------------------------------------------------------
-
-export const MAX_FAVORITE_CHARACTERS = 3;
-
-export interface FavoriteCharacterRow extends FavoriteCharacter {
-  character: Character;
-}
-
-export async function fetchFavoriteCharacters(userId: string): Promise<FavoriteCharacterRow[]> {
-  const { data, error } = await db()
-    .from("favorite_characters")
-    .select("*, character:characters(*)")
-    .eq("user_id", userId)
-    .order("created_at")
-    .limit(MAX_FAVORITE_CHARACTERS);
-  if (error) throw error;
-  return (data ?? []) as unknown as FavoriteCharacterRow[];
-}
-
-export async function addFavoriteCharacter(input: {
-  user_id: string;
-  character_id: string;
-  image_url: string | null;
-}): Promise<FavoriteCharacterRow> {
-  const { data, error } = await db()
-    .from("favorite_characters")
-    .insert(input)
-    .select("*, character:characters(*)")
-    .single();
-  if (error) throw error;
-  return data as unknown as FavoriteCharacterRow;
-}
-
-export async function removeFavoriteCharacter(id: string) {
-  const { error } = await db().from("favorite_characters").delete().eq("id", id);
-  if (error) throw error;
 }
 
 // ---------------------------------------------------------------------------

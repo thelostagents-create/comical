@@ -1172,13 +1172,6 @@ h3 {
   z-index: 1;
 }
 
-.character-tile .favorite-tile-remove {
-  top: -11px;
-  right: calc(6.4% - 11px);
-  margin-top: 6.4%;
-}
-
-.favorite-add-tile .avatar,
 .favorite-add-tile .cover {
   background: none;
   border: 1.5px dashed var(--border);

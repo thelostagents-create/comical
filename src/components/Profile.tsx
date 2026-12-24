@@ -1,11 +1,7 @@
 import { useEffect, useState } from "react";
 import { useAuth } from "../auth";
 import {
-  addFavoriteCharacter,
   addFavoriteSeries,
-  createCharacter,
-  fetchCharacterRuns,
-  fetchFavoriteCharacters,
   fetchFavoriteSeries,
   fetchFollowerProfiles,
   fetchFollowers,
@@ -14,24 +10,20 @@ import {
   fetchLibrary,
   follow,
   getProfile,
-  MAX_FAVORITE_CHARACTERS,
   MAX_FAVORITE_SERIES,
   profileStats,
-  removeFavoriteCharacter,
   removeFavoriteSeries,
-  searchCharacters,
   unfollow,
   updateProfile,
-  type FavoriteCharacterRow,
   type FavoriteSeriesRow,
   type LibraryRow,
 } from "../lib/data";
 import { journalCover, type JournalKind } from "../lib/journalPrefs";
 import { withCardDefaults } from "../lib/profileCard";
-import type { Character, Profile as ProfileType, Series } from "../types";
+import type { Profile as ProfileType, Series } from "../types";
 import EditProfileModal from "./EditProfileModal";
+import FavoriteTv from "./FavoriteTv";
 import { Icon } from "./Icons";
-import ImageField from "./ImageField";
 import Modal from "./Modal";
 import ProfileCardView from "./ProfileCard";
 
@@ -41,12 +33,14 @@ export default function Profile({
   onOpenSeries,
   onOpenProfile,
   onOpenJournal,
+  onOpenTitle,
 }: {
   userId: string;
   isSelf: boolean;
   onOpenSeries: (seriesId: string) => void;
   onOpenProfile: (userId?: string) => void;
   onOpenJournal: (kind: JournalKind, owner?: ProfileType) => void;
+  onOpenTitle: (titleId: string) => void;
 }) {
   const { profile: me, refreshProfile } = useAuth();
   const [target, setTarget] = useState<ProfileType | null>(null);
@@ -54,14 +48,9 @@ export default function Profile({
   const [followerCount, setFollowerCount] = useState(0);
   const [followingCount, setFollowingCount] = useState(0);
   const [isFollowing, setIsFollowing] = useState(false);
-  const [favorites, setFavorites] = useState<FavoriteCharacterRow[]>([]);
   const [favoriteSeries, setFavoriteSeries] = useState<FavoriteSeriesRow[]>([]);
   const [editing, setEditing] = useState(false);
-  const [addingFavorite, setAddingFavorite] = useState(false);
   const [addingFavoriteSeries, setAddingFavoriteSeries] = useState(false);
-  const [openFavorite, setOpenFavorite] = useState<FavoriteCharacterRow | null>(null);
-  const [favoriteRuns, setFavoriteRuns] = useState<LibraryRow[] | null>(null);
-  const [runsPage, setRunsPage] = useState(0);
   const [followerList, setFollowerList] = useState<ProfileType[] | null>(null);
   const [followingList, setFollowingList] = useState<ProfileType[] | null>(null);
 
@@ -84,11 +73,6 @@ export default function Profile({
 
     // Fetched separately so a failure here (e.g. migration 0003/0010 not
     // yet applied) can't leave the rest of the profile stuck on "Loading…".
-    try {
-      setFavorites(await fetchFavoriteCharacters(userId));
-    } catch {
-      setFavorites([]);
-    }
     try {
       setFavoriteSeries(await fetchFavoriteSeries(userId));
     } catch {
@@ -114,26 +98,10 @@ export default function Profile({
     }
   }
 
-  async function handleRemoveFavorite(id: string) {
-    setFavorites((prev) => prev.filter((f) => f.id !== id));
-    await removeFavoriteCharacter(id);
-    // Someone who saved more than the current cap has older picks waiting
-    // past it, so refetch to let the next one take the freed slot.
-    setFavorites(await fetchFavoriteCharacters(userId));
-  }
-
   async function handleRemoveFavoriteSeries(id: string) {
     setFavoriteSeries((prev) => prev.filter((f) => f.id !== id));
     await removeFavoriteSeries(id);
     setFavoriteSeries(await fetchFavoriteSeries(userId));
-  }
-
-  async function openFavoriteRuns(fav: FavoriteCharacterRow) {
-    setOpenFavorite(fav);
-    setFavoriteRuns(null);
-    setRunsPage(0);
-    const library = await fetchLibrary(userId);
-    setFavoriteRuns(await fetchCharacterRuns(userId, fav.character, library));
   }
 
   async function openFollowers() {
@@ -267,6 +235,8 @@ export default function Profile({
         </>
       )}
 
+      <FavoriteTv profile={target} isSelf={isSelf} onChange={setTarget} onOpenTitle={onOpenTitle} />
+
       <div className="section-title">{isSelf ? "Your favorite comics" : "Favorite comics"}</div>
       {favoriteSeries.length === 0 && !isSelf && <div className="empty">No favorite comics yet.</div>}
       {favoriteSeries.length === 0 && isSelf && (
@@ -307,50 +277,6 @@ export default function Profile({
           {isSelf && favoriteSeries.length < MAX_FAVORITE_SERIES && (
             <div className="cover-tile favorite-add-tile" onClick={() => setAddingFavoriteSeries(true)}>
               <div className="cover">
-                <Icon name="plus" size={18} />
-              </div>
-              <h3>Add</h3>
-            </div>
-          )}
-        </div>
-      )}
-
-      <div className="section-title">{isSelf ? "Your favorite characters" : "Favorite characters"}</div>
-      {favorites.length === 0 && !isSelf && <div className="empty">No favorite characters yet.</div>}
-      {favorites.length === 0 && isSelf && (
-        <div className="empty">
-          Nothing here yet.
-          <br />
-          Add a character you love and give them a photo.
-        </div>
-      )}
-      {(favorites.length > 0 || isSelf) && (
-        <div className="character-grid">
-          {favorites.slice(0, MAX_FAVORITE_CHARACTERS).map((fav) => (
-            <div className="character-tile favorite-tile" key={fav.id} onClick={() => openFavoriteRuns(fav)}>
-              {isSelf && (
-                <button
-                  className="favorite-tile-remove"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleRemoveFavorite(fav.id);
-                  }}
-                  aria-label={`Remove ${fav.character.name} from favorites`}
-                >
-                  <Icon name="close" size={11} />
-                </button>
-              )}
-              {fav.image_url || fav.character.image_url ? (
-                <img className="avatar" src={fav.image_url ?? fav.character.image_url!} alt="" loading="lazy" />
-              ) : (
-                <div className="avatar">{fav.character.name.slice(0, 2).toUpperCase()}</div>
-              )}
-              <h3>{fav.character.name}</h3>
-            </div>
-          ))}
-          {isSelf && favorites.length < MAX_FAVORITE_CHARACTERS && (
-            <div className="character-tile favorite-add-tile" onClick={() => setAddingFavorite(true)}>
-              <div className="avatar">
                 <Icon name="plus" size={18} />
               </div>
               <h3>Add</h3>
@@ -406,17 +332,6 @@ export default function Profile({
         </Modal>
       )}
 
-      {addingFavorite && me && (
-        <AddFavoriteModal
-          existingIds={new Set(favorites.map((f) => f.character_id))}
-          onClose={() => setAddingFavorite(false)}
-          onAdded={(fav) => {
-            setFavorites((prev) => [...prev, fav]);
-            setAddingFavorite(false);
-          }}
-        />
-      )}
-
       {addingFavoriteSeries && me && (
         <AddFavoriteSeriesModal
           existingIds={new Set(favoriteSeries.map((f) => f.series_id))}
@@ -427,183 +342,7 @@ export default function Profile({
           }}
         />
       )}
-
-      {openFavorite && (
-        <Modal title={`${openFavorite.character.name}'s runs`} onClose={() => setOpenFavorite(null)}>
-          {favoriteRuns === null && <div className="empty">Loading…</div>}
-          {favoriteRuns !== null && favoriteRuns.length === 0 && (
-            <div className="empty">No comic runs read with {openFavorite.character.name} yet.</div>
-          )}
-          {favoriteRuns?.slice(runsPage * 3, runsPage * 3 + 3).map((row) => (
-            <div
-              className="card series-row"
-              key={row.id}
-              onClick={() => {
-                setOpenFavorite(null);
-                onOpenSeries(row.series_id);
-              }}
-            >
-              {row.series.cover_url ? (
-                <img className="cover" src={row.series.cover_url} alt="" loading="lazy" />
-              ) : (
-                <div className="cover">{row.series.title.slice(0, 2).toUpperCase()}</div>
-              )}
-              <div className="meta">
-                <h3>{row.series.title}</h3>
-                <div className="sub">
-                  {row.series.publisher || "—"} · {row.readCount}/{row.issueCount || "–"} read
-                </div>
-              </div>
-            </div>
-          ))}
-          {favoriteRuns !== null && favoriteRuns.length > 3 && (
-            <div className="runs-pager">
-              <button
-                className="icon-btn"
-                disabled={runsPage === 0}
-                onClick={() => setRunsPage((p) => Math.max(0, p - 1))}
-                aria-label="Previous"
-              >
-                <Icon name="chevron-up" size={15} />
-              </button>
-              <span>
-                {runsPage * 3 + 1}–{Math.min(runsPage * 3 + 3, favoriteRuns.length)} of {favoriteRuns.length}
-              </span>
-              <button
-                className="icon-btn"
-                disabled={(runsPage + 1) * 3 >= favoriteRuns.length}
-                onClick={() => setRunsPage((p) => p + 1)}
-                aria-label="Next"
-              >
-                <Icon name="chevron-down" size={15} />
-              </button>
-            </div>
-          )}
-        </Modal>
-      )}
     </div>
-  );
-}
-
-function AddFavoriteModal({
-  existingIds,
-  onClose,
-  onAdded,
-}: {
-  existingIds: Set<string>;
-  onClose: () => void;
-  onAdded: (fav: FavoriteCharacterRow) => void;
-}) {
-  const { profile } = useAuth();
-  const [query, setQuery] = useState("");
-  const [results, setResults] = useState<Character[]>([]);
-  const [selected, setSelected] = useState<Character | null>(null);
-  const [publisher, setPublisher] = useState("");
-  const [imageUrl, setImageUrl] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (selected) return;
-    const t = setTimeout(async () => setResults(await searchCharacters(query)), 200);
-    return () => clearTimeout(t);
-  }, [query, selected]);
-
-  const availableResults = results.filter((c) => !existingIds.has(c.id));
-
-  async function handleAdd() {
-    if (!profile) return;
-    if (!selected && !query.trim()) return;
-    setBusy(true);
-    setError(null);
-    try {
-      const character =
-        selected ??
-        (await createCharacter({
-          name: query.trim(),
-          description: "",
-          image_url: imageUrl.trim() || null,
-          publisher: publisher.trim(),
-          series_id: null,
-          created_by: profile.id,
-        }));
-      const fav = await addFavoriteCharacter({
-        user_id: profile.id,
-        character_id: character.id,
-        image_url: imageUrl.trim() || null,
-      });
-      onAdded(fav);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Couldn't add that character.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <Modal title="Add a favorite character" onClose={onClose}>
-      {selected ? (
-        <div className="user-row" style={{ padding: 0 }}>
-          {selected.image_url ? (
-            <img className="avatar avatar-square" src={selected.image_url} alt="" />
-          ) : (
-            <div className="avatar avatar-square">{selected.name.slice(0, 2).toUpperCase()}</div>
-          )}
-          <div className="name">{selected.name}</div>
-          <button className="btn-secondary" onClick={() => setSelected(null)}>
-            Change
-          </button>
-        </div>
-      ) : (
-        <>
-          <label className="field">
-            <span>Character name</span>
-            <input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search, or type a new name…"
-              autoFocus
-            />
-          </label>
-          {query.trim() && availableResults.length > 0 && (
-            <div className="card" style={{ marginTop: -6 }}>
-              {availableResults.slice(0, 6).map((c) => (
-                <div className="user-row" key={c.id} onClick={() => setSelected(c)}>
-                  {c.image_url ? (
-                    <img className="avatar avatar-square" src={c.image_url} alt="" loading="lazy" />
-                  ) : (
-                    <div className="avatar avatar-square">{c.name.slice(0, 2).toUpperCase()}</div>
-                  )}
-                  <div className="name">{c.name}</div>
-                  {c.publisher && <span className="sub">{c.publisher}</span>}
-                </div>
-              ))}
-            </div>
-          )}
-          <label className="field">
-            <span>Publisher / brand (optional)</span>
-            <input
-              value={publisher}
-              onChange={(e) => setPublisher(e.target.value)}
-              placeholder="Marvel, DC, Image…"
-            />
-          </label>
-        </>
-      )}
-
-      <ImageField label="Photo (optional)" value={imageUrl} onChange={setImageUrl} folder="characters" />
-
-      {error && <div className="auth-error">{error}</div>}
-
-      <div className="modal-actions">
-        <button className="btn-secondary" onClick={onClose}>
-          Cancel
-        </button>
-        <button className="btn-primary" disabled={busy || (!selected && !query.trim())} onClick={handleAdd}>
-          Add
-        </button>
-      </div>
-    </Modal>
   );
 }
 

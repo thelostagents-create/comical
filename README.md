@@ -93,15 +93,13 @@ readers to see their activity — a Goodreads-style tracker for comics.
   stats, most-watched shows, your blurbs, and everything you've watched.
 - **Journals on profiles** — visitors can read your comic and TV journals,
   unless you switch either one off under Edit profile.
+- **Favorite TV** — pick up to 3 movies or shows from *your own TV list*.
+  Saved with the profile (`profiles.card`), so it shows even when the TV
+  journal is private.
 - **Favorite comics** — pick up to 3 favorite series on your profile
-  (shown above favorite characters), picked only from comics already in
-  *your own library* (not the whole shared catalog) — search and tap, no
-  ad-hoc creation. Tap a favorite to open that series.
-- **Favorite characters** — pick up to 3 favorite characters on your
-  profile, each with its own photo (search the catalog or type a new name).
-  Tap one to see every comic run you've read that features them (3 at a
-  time, same up/down paging as Journal), based on the same real Comic Vine
-  character data.
+  (shown below favorite TV), picked only from comics already in *your own
+  library* (not the whole shared catalog) — search and tap, no ad-hoc
+  creation. Tap a favorite to open that series.
 - **Customizable profile** — a banner image behind your avatar, an avatar
   photo (paste a URL or upload), a nickname shown above your @username
   (falls back to your username if left blank), and a free-text "fandoms"
@@ -169,7 +167,7 @@ src/
     data.ts              # all reads/writes: series, issues, characters,
                           # library, reads, ratings, follows, feed,
                           # journal blurbs, fandom posts/reactions/hashtags,
-                          # favorite characters, notifications
+                          # notifications
     upload.ts             # uploads a File to Supabase Storage, returns its URL
     journalPrefs.ts       # journal cover image preference (localStorage)
     characterImagePrefs.ts # per-device character photo overrides (localStorage)
@@ -186,7 +184,7 @@ src/
     Discover.tsx          # browse Comics / Characters
     Fandom.tsx             # tweet-style posts, reactions, hashtag search
     Feed.tsx                # activity from people you follow + find friends
-    Profile.tsx              # your or someone else's profile, favorite characters
+    Profile.tsx              # your or someone else's profile and favorites
     EditProfileModal.tsx      # standard/custom profile editor
     ProfileCard.tsx            # renders the custom profile card
     AccentPicker.tsx          # accent color picker modal
@@ -268,10 +266,10 @@ This app requires a Supabase project — there's no local/offline mode.
 Lets "Add a comic" search a real, huge cross-publisher comics database
 instead of only your own crowd-sourced catalog, and pulls in real
 character-per-issue data (Comic Vine's `character_credits`) that powers
-most-read characters and favorite-character runs. Skip this and the rest of
+most-read characters and their runs. Skip this and the rest of
 the app works exactly the same — you'll just add series by hand or from
 `seed.sql`, and since those have no character data, most-read characters
-and favorite-character runs will simply stay empty for them.
+will simply stay empty for them.
 
 1. Get a free API key at
    [comicvine.gamespot.com/api](https://comicvine.gamespot.com/api/) (needs
@@ -315,19 +313,13 @@ and favorite-character runs will simply stay empty for them.
 - `fandom_posts` are public tweet-style posts; `fandom_post_hashtags` are
   the `#tags` parsed out of a post's body (used for hashtag search);
   `fandom_reactions` is one row per user/post/reaction-type (👍 ❤️ 😂 😮 😢).
-- `favorite_characters` links a user to a character on their profile, with
-  its own optional `image_url` so a favorite can have a different photo
-  than the shared catalog entry. Capped at 3 per user (in
-  the client).
 - `issue_characters` links an issue to the characters Comic Vine says
   appear in it (`character_credits`), populated automatically on import —
-  this is the *only* source most-read-characters and favorite-character
-  runs use; a character with no linked read issues simply doesn't show up.
+  this is the *only* source most-read-characters uses; a character with no linked read issues simply doesn't show up.
   `characters.comicvine_id` dedupes the same character across separate
   imports instead of creating a new row every time.
-- `favorite_series` links a user to a series on their profile — same
-  shape/cap as `favorite_characters`, but no per-favorite photo override
-  since a series already has its own catalog cover.
+- `favorite_series` links a user to a series on their profile, capped at 3
+  per user (in the client).
 - `profiles.is_admin` / `is_muted` / `is_banned` drive moderation:
   `is_admin` gates the admin panel and an extra RLS policy letting admins
   delete any Fandom post/reply; `is_muted`/`is_banned` are enforced by a
@@ -345,8 +337,7 @@ and favorite-character runs will simply stay empty for them.
 
 ## Notes
 
-- Every image field (series/character/show/journal covers,
-  favorite-character photos) accepts either a pasted URL or an uploaded
+- Every image field (series/character/show/journal covers) accepts either a pasted URL or an uploaded
   file — uploads go to a public `images` bucket in Supabase Storage (see
   migration `0003`).
 - The accent color is a client-side preference (`localStorage`), not synced

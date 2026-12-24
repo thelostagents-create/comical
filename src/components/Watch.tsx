@@ -19,7 +19,9 @@ import {
   type WatchStatus,
   type WatchTitle,
 } from "../lib/watch";
+import { updateProfile } from "../lib/data";
 import { journalCover } from "../lib/journalPrefs";
+import { withCardDefaults } from "../lib/profileCard";
 import { fetchShow, searchShows, type Episode } from "../lib/tvmaze";
 import { Icon } from "./Icons";
 import Modal from "./Modal";
@@ -234,6 +236,7 @@ function AddModal({
 }
 
 function TitleDetail({ titleId, onBack }: { titleId: string; onBack: () => void }) {
+  const { profile, refreshProfile } = useAuth();
   const [title, setTitle] = useState<WatchTitle | null>(null);
   const [error, setError] = useState("");
   // Ticked episodes, reported by the list below.
@@ -282,6 +285,13 @@ function TitleDetail({ titleId, onBack }: { titleId: string; onBack: () => void 
     if (!window.confirm(`Remove ${title?.title} from your list?`)) return;
     try {
       await removeWatchTitle(titleId);
+      // It can't stay a favorite once it's off your list.
+      const picks = profile?.card?.favoriteTv;
+      if (profile && picks?.some((p) => p.id === titleId)) {
+        const card = { ...withCardDefaults(profile.card), favoriteTv: picks.filter((p) => p.id !== titleId) };
+        await updateProfile(profile.id, { card });
+        await refreshProfile();
+      }
       onBack();
     } catch (e) {
       setError(message(e));

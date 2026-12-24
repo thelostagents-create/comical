@@ -22,7 +22,7 @@ import type { Profile as ProfileType } from "./types";
 
 export type View =
   | { tab: "library" }
-  | { tab: "tv"; titleId?: string; journal?: boolean }
+  | { tab: "tv"; titleId?: string; journal?: boolean; from?: View }
   | { tab: "fandom" }
   | { tab: "discover" }
   | { tab: "feed" }
@@ -87,7 +87,12 @@ function Shell() {
     body = <Library onOpenSeries={openSeries} onOpenJournal={() => openJournal("comics")} />;
   } else if (view.tab === "tv") {
     body = (
-      <Watch titleId={view.titleId} journal={view.journal} onGo={(next) => setView({ tab: "tv", ...next })} />
+      <Watch
+        titleId={view.titleId}
+        journal={view.journal}
+        // A title opened from a profile goes back to that profile.
+        onGo={(next) => setView(view.from && !next.titleId ? view.from : { tab: "tv", ...next })}
+      />
     );
   } else if (view.tab === "fandom") {
     body = <Fandom />;
@@ -103,6 +108,7 @@ function Shell() {
         onOpenSeries={openSeries}
         onOpenProfile={openProfile}
         onOpenJournal={openJournal}
+        onOpenTitle={(titleId) => setView((from) => ({ tab: "tv", titleId, from }))}
       />
     );
   }
