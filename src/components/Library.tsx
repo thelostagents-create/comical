@@ -14,7 +14,7 @@ import {
   type ComicVineVolume,
   type LibraryRow,
 } from "../lib/data";
-import { getJournalCover } from "../lib/journalPrefs";
+import { journalCover } from "../lib/journalPrefs";
 import type { LibraryStatus, Series } from "../types";
 import { LIBRARY_STATUS_LABELS } from "../types";
 import { Icon } from "./Icons";
@@ -102,8 +102,8 @@ export default function Library({
 
       <div className="cover-grid">
         <div className="cover-tile journal-tile" onClick={onOpenJournal}>
-          {getJournalCover() ? (
-            <img className="cover" src={getJournalCover()!} alt="" />
+          {journalCover(profile, "comics", true) ? (
+            <img className="cover" src={journalCover(profile, "comics", true)!} alt="" />
           ) : (
             <div className="cover">
               <Icon name="sparkle" size={18} />

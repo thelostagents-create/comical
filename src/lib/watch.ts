@@ -202,11 +202,12 @@ export interface EpisodeRead {
   watched_at: string;
 }
 
-// Newest first. Row security limits this to the signed-in person's own.
-export async function fetchEpisodeHistory(limit: number, offset: number): Promise<EpisodeRead[]> {
+// Newest first. Filtered by owner, since other people's shared lists are readable too.
+export async function fetchEpisodeHistory(userId: string, limit: number, offset: number): Promise<EpisodeRead[]> {
   const { data, error } = await db()
     .from("watched_episodes")
-    .select("title_id, season, episode, watched_at")
+    .select("title_id, season, episode, watched_at, watch_titles!inner(user_id)")
+    .eq("watch_titles.user_id", userId)
     .order("watched_at", { ascending: false })
     .order("title_id")
     .order("season")

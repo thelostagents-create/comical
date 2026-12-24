@@ -470,6 +470,10 @@ export async function updateProfile(
     fandoms?: string;
     nickname?: string;
     card?: ProfileCard;
+    comic_journal_public?: boolean;
+    tv_journal_public?: boolean;
+    journal_cover_url?: string;
+    tv_journal_cover_url?: string;
   },
 ) {
   const { error } = await db().from("profiles").update(patch).eq("id", userId);

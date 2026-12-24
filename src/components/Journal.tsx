@@ -13,9 +13,9 @@ import {
   type ReadHistoryEntry,
 } from "../lib/data";
 import { getCharacterImageOverride } from "../lib/characterImagePrefs";
-import { getJournalCover, setJournalCover } from "../lib/journalPrefs";
+import { useJournalCover } from "../lib/useJournalCover";
 import { timeAgo } from "../lib/format";
-import type { Character, Series } from "../types";
+import type { Character, Profile, Series } from "../types";
 import EditCharacterImageModal from "./EditCharacterImageModal";
 import { Icon } from "./Icons";
 import ImageField from "./ImageField";
@@ -30,15 +30,19 @@ const HISTORY_PAGE_SIZE = 50;
 // inviting an unbounded scroll.
 const HISTORY_HARD_CAP = 500;
 
+// `owner` is set when reading someone else's journal, which is view-only.
 export default function Journal({
+  owner,
   onBack,
   onOpenSeries,
 }: {
+  owner?: Profile;
   onBack: () => void;
   onOpenSeries: (seriesId: string) => void;
 }) {
   const { profile } = useAuth();
-  const [cover, setCover] = useState(getJournalCover());
+  const { cover, save: saveCover, isSelf } = useJournalCover("comics", owner);
+  const userId = owner?.id ?? profile?.id;
   const [readCount, setReadCount] = useState(0);
   const [seriesCount, setSeriesCount] = useState(0);
   const [topCharacters, setTopCharacters] = useState<(Character & { issuesRead: number })[]>([]);
@@ -54,31 +58,31 @@ export default function Journal({
   const [loadingMoreHistory, setLoadingMoreHistory] = useState(false);
 
   async function toggleHistory() {
-    if (!profile) return;
+    if (!userId) return;
     setShowHistory((prev) => !prev);
     if (readHistory === null) {
-      const page = await fetchReadHistory(profile.id, HISTORY_PAGE_SIZE, 0);
+      const page = await fetchReadHistory(userId, HISTORY_PAGE_SIZE, 0);
       setReadHistory(page);
       setHistoryExhausted(page.length < HISTORY_PAGE_SIZE);
     }
   }
 
   async function loadMoreHistory() {
-    if (!profile || readHistory === null) return;
+    if (!userId || readHistory === null) return;
     setLoadingMoreHistory(true);
-    const page = await fetchReadHistory(profile.id, HISTORY_PAGE_SIZE, readHistory.length);
+    const page = await fetchReadHistory(userId, HISTORY_PAGE_SIZE, readHistory.length);
     setReadHistory((prev) => [...(prev ?? []), ...page]);
     setHistoryExhausted(page.length < HISTORY_PAGE_SIZE);
     setLoadingMoreHistory(false);
   }
 
   useEffect(() => {
-    if (!profile) return;
+    if (!userId) return;
     (async () => {
       const [stats, myBlurbs, appearances] = await Promise.all([
-        profileStats(profile.id),
-        fetchMyBlurbs(profile.id),
-        fetchReadCharacterAppearances(profile.id),
+        profileStats(userId),
+        fetchMyBlurbs(userId),
+        fetchReadCharacterAppearances(userId),
       ]);
       setReadCount(stats.readCount);
       setSeriesCount(stats.seriesCount);
@@ -98,15 +102,15 @@ export default function Journal({
         .slice(0, 6);
       setTopCharacters(charsWithStats);
     })();
-  }, [profile]);
+  }, [userId]);
 
   async function openCharacterRuns(c: Character) {
-    if (!profile) return;
+    if (!userId) return;
     setOpenCharacter(c);
     setCharacterRuns(null);
     setRunsPage(0);
-    const library = await fetchLibrary(profile.id);
-    setCharacterRuns(await fetchCharacterRuns(profile.id, c, library));
+    const library = await fetchLibrary(userId);
+    setCharacterRuns(await fetchCharacterRuns(userId, c, library));
   }
 
   return (
@@ -115,7 +119,9 @@ export default function Journal({
         <button className="back" onClick={onBack}>
           <Icon name="back" />
         </button>
-        <div className="page-title" style={{ margin: 0 }}>My Journal</div>
+        <div className="page-title" style={{ margin: 0 }}>
+          {isSelf ? "My Journal" : `${owner!.nickname.trim() || owner!.username}'s Journal`}
+        </div>
       </div>
 
       <div className="card journal-header">
@@ -127,9 +133,11 @@ export default function Journal({
               <Icon name="sparkle" size={26} />
             </div>
           )}
-          <button className="icon-btn journal-cover-edit" onClick={() => setShowCoverModal(true)} aria-label="Edit journal cover">
-            <Icon name="edit" size={15} />
-          </button>
+          {isSelf && (
+            <button className="icon-btn journal-cover-edit" onClick={() => setShowCoverModal(true)} aria-label="Edit journal cover">
+              <Icon name="edit" size={15} />
+            </button>
+          )}
         </div>
 
         <div className="stats-row journal-stats">
@@ -153,26 +161,28 @@ export default function Journal({
         <div className="empty">
           Nothing here yet.
           <br />
-          This only counts characters Comic Vine lists in an issue you've
-          read — add a comic via "Search Comic Vine" (not a manual entry)
-          and mark some issues read to see them here.
+          {isSelf
+            ? 'This only counts characters Comic Vine lists in an issue you\'ve read — add a comic via "Search Comic Vine" (not a manual entry) and mark some issues read to see them here.'
+            : ""}
         </div>
       ) : (
         <div className="character-grid">
           {topCharacters.map((c) => {
-            const displayImage = getCharacterImageOverride(c.id) ?? c.image_url;
+            const displayImage = (isSelf ? getCharacterImageOverride(c.id) : null) ?? c.image_url;
             return (
             <div className="character-tile" key={c.id} onClick={() => openCharacterRuns(c)}>
-              <button
-                className="character-tile-edit"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setEditingCharacter(c);
-                }}
-                aria-label={`Edit ${c.name}'s photo`}
-              >
-                <Icon name="edit" size={11} />
-              </button>
+              {isSelf && (
+                <button
+                  className="character-tile-edit"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setEditingCharacter(c);
+                  }}
+                  aria-label={`Edit ${c.name}'s photo`}
+                >
+                  <Icon name="edit" size={11} />
+                </button>
+              )}
               {displayImage ? (
                 <img className="avatar" src={displayImage} alt="" loading="lazy" />
               ) : (
@@ -189,13 +199,13 @@ export default function Journal({
         </div>
       )}
 
-      <div className="section-title">your blurbs</div>
+      <div className="section-title">{isSelf ? "your blurbs" : "blurbs"}</div>
       {blurbs === null && <div className="empty">Loading…</div>}
       {blurbs !== null && blurbs.length === 0 && (
         <div className="empty">
           Nothing here yet.
           <br />
-          Rate a series or issue with a note and it'll show up here.
+          {isSelf ? "Rate a series or issue with a note and it'll show up here." : ""}
         </div>
       )}
       {blurbs !== null &&
@@ -215,7 +225,7 @@ export default function Journal({
         ))}
 
       <div className="section-title" style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-        <span>everything you've read</span>
+        <span>{isSelf ? "everything you've read" : "everything they've read"}</span>
         <button className="btn-link" onClick={toggleHistory}>
           {showHistory ? "Hide" : "Show"}
         </button>
@@ -224,7 +234,7 @@ export default function Journal({
         <>
           {readHistory === null && <div className="empty">Loading…</div>}
           {readHistory !== null && readHistory.length === 0 && (
-            <div className="empty">Nothing here yet — mark an issue read to see it show up here.</div>
+            <div className="empty">{isSelf ? "Nothing here yet — mark an issue read to see it show up here." : "Nothing here yet."}</div>
           )}
           {readHistory &&
             groupReadHistory(readHistory).map((entry) => (
@@ -265,8 +275,7 @@ export default function Journal({
           initial={cover ?? ""}
           onClose={() => setShowCoverModal(false)}
           onSaved={(url) => {
-            setJournalCover(url || null);
-            setCover(url || null);
+            saveCover(url);
             setShowCoverModal(false);
           }}
         />

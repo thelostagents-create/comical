@@ -8,6 +8,8 @@ import ProfileCard from "./ProfileCard";
 
 export type ProfilePatch = Pick<Profile, "bio" | "avatar_url" | "banner_url" | "fandoms" | "nickname"> & {
   card: ProfileCardData;
+  comic_journal_public?: boolean;
+  tv_journal_public?: boolean;
 };
 
 function HexField({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
@@ -62,6 +64,10 @@ export default function EditProfileModal({
   const [fandoms, setFandoms] = useState(initial.fandoms);
   const [bio, setBio] = useState(initial.bio);
   const [card, setCard] = useState<ProfileCardData>(withCardDefaults(initial.card));
+  const [comicShared, setComicShared] = useState(initial.comic_journal_public ?? true);
+  const [tvShared, setTvShared] = useState(initial.tv_journal_public ?? true);
+  // The switches need 0019_public_journals.sql.
+  const canShare = initial.comic_journal_public !== undefined;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -90,7 +96,11 @@ export default function EditProfileModal({
     }
     setBusy(true);
     try {
-      await onSaved({ ...details, card });
+      await onSaved({
+        ...details,
+        card,
+        ...(canShare && { comic_journal_public: comicShared, tv_journal_public: tvShared }),
+      });
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn't save your profile.");
       setBusy(false);
@@ -173,6 +183,23 @@ export default function EditProfileModal({
 
           <div className="section-title" style={{ marginTop: 10 }}>Box (rename the header)</div>
           <BoxEditor headerValue={card.box3Title} onHeader={(v) => patch({ box3Title: v })} bodyValue={card.box3Body} onBody={(v) => patch({ box3Body: v })} />
+        </>
+      )}
+
+      {canShare && (
+        <>
+          <div className="section-title" style={{ marginTop: 6 }}>Journals on your profile</div>
+          {(
+            [
+              ["Show my comic journal", comicShared, setComicShared],
+              ["Show my TV journal", tvShared, setTvShared],
+            ] as const
+          ).map(([label, checked, set]) => (
+            <label key={label} style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 14 }}>
+              <input type="checkbox" checked={checked} onChange={(e) => set(e.target.checked)} style={{ width: 18, height: 18, accentColor: "var(--accent)" }} />
+              {label}
+            </label>
+          ))}
         </>
       )}
 

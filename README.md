@@ -90,6 +90,8 @@ readers to see their activity — a Goodreads-style tracker for comics.
   `OMDB_API_KEY` secret with a free key from omdbapi.com).
 - **TV Journal** — the same idea as My Journal, for TV: minutes watched and other
   stats, most-watched shows, your blurbs, and everything you've watched.
+- **Journals on profiles** — visitors can read your comic and TV journals,
+  unless you switch either one off under Edit profile.
 - **Favorite comics** — pick up to 3 favorite series on your profile
   (shown above favorite characters), picked only from comics already in
   *your own library* (not the whole shared catalog) — search and tap, no
@@ -238,7 +240,8 @@ This app requires a Supabase project — there's no local/offline mode.
    `watched_episodes`, for the TV tab), then
    `supabase/migrations/0017_tv_journal.sql` (stars, blurbs and finish dates,
    for the TV tab and TV Journal), then
-   `supabase/migrations/0018_times_watched.sql` (times watched).
+   `supabase/migrations/0018_times_watched.sql` (times watched), then
+   `supabase/migrations/0019_public_journals.sql` (journals on profiles).
 3. **To use the admin panel**, make yourself an admin once via the SQL
    editor (there's no in-app way to grant the first admin):
    ```sql

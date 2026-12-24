@@ -19,7 +19,7 @@ import {
   type WatchStatus,
   type WatchTitle,
 } from "../lib/watch";
-import { getJournalCover } from "../lib/journalPrefs";
+import { journalCover } from "../lib/journalPrefs";
 import { Icon } from "./Icons";
 import Modal from "./Modal";
 import RatingStars from "./RatingStars";
@@ -102,8 +102,8 @@ function WatchList({
 
       <div className="cover-grid">
         <div className="cover-tile journal-tile" onClick={onOpenJournal}>
-          {getJournalCover("tv") ? (
-            <img className="cover" src={getJournalCover("tv")!} alt="" />
+          {journalCover(profile, "tv", true) ? (
+            <img className="cover" src={journalCover(profile, "tv", true)!} alt="" />
           ) : (
             <div className="cover">
               <Icon name="sparkle" size={18} />

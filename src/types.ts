@@ -15,6 +15,11 @@ export interface Profile {
   is_banned: boolean;
   card: Partial<ProfileCard> | null;
   created_at: string;
+  // Absent until 0019_public_journals.sql has been run.
+  comic_journal_public?: boolean;
+  tv_journal_public?: boolean;
+  journal_cover_url?: string | null;
+  tv_journal_cover_url?: string | null;
 }
 
 /**

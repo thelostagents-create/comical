@@ -26,6 +26,7 @@ import {
   type FavoriteSeriesRow,
   type LibraryRow,
 } from "../lib/data";
+import { journalCover, type JournalKind } from "../lib/journalPrefs";
 import { withCardDefaults } from "../lib/profileCard";
 import type { Character, Profile as ProfileType, Series } from "../types";
 import EditProfileModal from "./EditProfileModal";
@@ -39,11 +40,13 @@ export default function Profile({
   isSelf,
   onOpenSeries,
   onOpenProfile,
+  onOpenJournal,
 }: {
   userId: string;
   isSelf: boolean;
   onOpenSeries: (seriesId: string) => void;
   onOpenProfile: (userId?: string) => void;
+  onOpenJournal: (kind: JournalKind, owner?: ProfileType) => void;
 }) {
   const { profile: me, refreshProfile } = useAuth();
   const [target, setTarget] = useState<ProfileType | null>(null);
@@ -155,6 +158,14 @@ export default function Profile({
 
   const card = withCardDefaults(target.card);
 
+  // Yours are always listed; other people's only if they're shared.
+  const journals = (
+    [
+      { kind: "comics", label: "Comic Journal", shared: target.comic_journal_public },
+      { kind: "tv", label: "TV Journal", shared: target.tv_journal_public },
+    ] as const
+  ).filter((journal) => isSelf || journal.shared === true);
+
   return (
     <div>
       {card.enabled ? (
@@ -227,6 +238,34 @@ export default function Profile({
           </button>
         )}
       </div>
+
+      {journals.length > 0 && (
+        <>
+          <div className="section-title">Journals</div>
+          <div className="cover-grid">
+            {journals.map(({ kind, label, shared }) => {
+              const cover = journalCover(target, kind, isSelf);
+              return (
+                <div className="cover-tile journal-tile" key={kind} onClick={() => onOpenJournal(kind, isSelf ? undefined : target)}>
+                  {cover ? (
+                    <img className="cover" src={cover} alt="" />
+                  ) : (
+                    <div className="cover">
+                      <Icon name={kind === "tv" ? "tv" : "sparkle"} size={18} />
+                    </div>
+                  )}
+                  <h3>{label}</h3>
+                  {isSelf && shared !== undefined && (
+                    <div className="tile-meta">
+                      <span>{shared ? "on your profile" : "private"}</span>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </>
+      )}
 
       <div className="section-title">{isSelf ? "Your favorite comics" : "Favorite comics"}</div>
       {favoriteSeries.length === 0 && !isSelf && <div className="empty">No favorite comics yet.</div>}

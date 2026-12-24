@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useAuth } from "../auth";
 import { timeAgo } from "../lib/format";
-import { getJournalCover, setJournalCover } from "../lib/journalPrefs";
+import { useJournalCover } from "../lib/useJournalCover";
 import {
   episodeMinutes,
   fetchEpisodeHistory,
@@ -12,6 +12,7 @@ import {
   type EpisodeRead,
   type WatchRow,
 } from "../lib/watch";
+import type { Profile } from "../types";
 import { Icon } from "./Icons";
 import { CoverModal } from "./Journal";
 import RatingStars from "./RatingStars";
@@ -34,9 +35,21 @@ function Stat({ value, label }: { value: number | string; label: string }) {
   );
 }
 
-export default function TvJournal({ onBack, onOpen }: { onBack: () => void; onOpen: (titleId: string) => void }) {
+// `owner` is set when reading someone else's journal, which is view-only.
+export default function TvJournal({
+  owner,
+  onBack,
+  onOpen: openTitle,
+}: {
+  owner?: Profile;
+  onBack: () => void;
+  onOpen: (titleId: string) => void;
+}) {
   const { profile } = useAuth();
-  const [cover, setCover] = useState(getJournalCover("tv"));
+  const { cover, save: saveCover, isSelf } = useJournalCover("tv", owner);
+  const userId = owner?.id ?? profile?.id;
+  // Only your own titles can be opened, since the title page is for editing.
+  const onOpen = (titleId: string) => isSelf && openTitle(titleId);
   const [showCoverModal, setShowCoverModal] = useState(false);
   const [rows, setRows] = useState<WatchRow[] | null>(null);
   const [showHistory, setShowHistory] = useState(false);
@@ -47,12 +60,13 @@ export default function TvJournal({ onBack, onOpen }: { onBack: () => void; onOp
   const [minutesNote, setMinutesNote] = useState("");
 
   useEffect(() => {
-    if (!profile) return;
+    if (!userId) return;
     let stale = false;
     async function load() {
-      const list = await fetchWatchList(profile!.id);
+      const list = await fetchWatchList(userId!);
       if (stale) return;
       setRows(list);
+      if (!isSelf) return;
       // Titles added before running times were saved get theirs looked up once.
       for (const row of list.filter((r) => plays(r) > 0 && r.runtime_minutes == null)) {
         if (row.runtime_minutes === undefined) return setMinutesNote("To count minutes, run 0017_tv_journal.sql in Supabase.");
@@ -67,12 +81,12 @@ export default function TvJournal({ onBack, onOpen }: { onBack: () => void; onOp
     return () => {
       stale = true;
     };
-  }, [profile]);
+  }, [userId, isSelf]);
 
   async function loadHistory() {
     setLoading(true);
     try {
-      const page = await fetchEpisodeHistory(HISTORY_PAGE_SIZE, episodes?.length ?? 0);
+      const page = await fetchEpisodeHistory(userId!, HISTORY_PAGE_SIZE, episodes?.length ?? 0);
       setEpisodes([...(episodes ?? []), ...page]);
       setExhausted(page.length < HISTORY_PAGE_SIZE);
     } catch (e) {
@@ -92,8 +106,8 @@ export default function TvJournal({ onBack, onOpen }: { onBack: () => void; onOp
   const watchedEpisodes = all.reduce((sum, r) => sum + r.watchedCount, 0);
   const minutes = Math.round(all.reduce((sum, r) => sum + plays(r) * episodeMinutes(r), 0));
   // A total with titles still to be looked up would read as too low.
-  const waiting = !rows || all.some((r) => plays(r) > 0 && r.runtime_minutes == null);
-  const unlisted = all.filter((r) => plays(r) > 0 && r.runtime_minutes === 0).length;
+  const waiting = !rows || (isSelf && all.some((r) => plays(r) > 0 && r.runtime_minutes == null));
+  const unlisted = all.filter((r) => plays(r) > 0 && (isSelf ? r.runtime_minutes === 0 : !r.runtime_minutes)).length;
 
   return (
     <div>
@@ -101,7 +115,9 @@ export default function TvJournal({ onBack, onOpen }: { onBack: () => void; onOp
         <button className="back" onClick={onBack} aria-label="Back">
           <Icon name="back" />
         </button>
-        <div className="page-title" style={{ margin: 0 }}>TV Journal</div>
+        <div className="page-title" style={{ margin: 0 }}>
+          {isSelf ? "TV Journal" : `${owner!.nickname.trim() || owner!.username}'s TV Journal`}
+        </div>
       </div>
 
       {error && <div className="auth-error">{error}</div>}
@@ -116,9 +132,11 @@ export default function TvJournal({ onBack, onOpen }: { onBack: () => void; onOp
               <Icon name="tv" size={26} />
             </div>
           )}
-          <button className="icon-btn journal-cover-edit" onClick={() => setShowCoverModal(true)} aria-label="Edit journal cover">
-            <Icon name="edit" size={15} />
-          </button>
+          {isSelf && (
+            <button className="icon-btn journal-cover-edit" onClick={() => setShowCoverModal(true)} aria-label="Edit journal cover">
+              <Icon name="edit" size={15} />
+            </button>
+          )}
         </div>
 
         <div className="stats-row journal-stats" style={{ gap: 16 }}>
@@ -150,7 +168,7 @@ export default function TvJournal({ onBack, onOpen }: { onBack: () => void; onOp
         <div className="empty">
           Nothing here yet.
           <br />
-          Tick off some episodes to see your shows here.
+          {isSelf ? "Tick off some episodes to see your shows here." : ""}
         </div>
       ) : (
         <div className="cover-grid">
@@ -168,12 +186,12 @@ export default function TvJournal({ onBack, onOpen }: { onBack: () => void; onOp
         </div>
       )}
 
-      <div className="section-title">your blurbs</div>
+      <div className="section-title">{isSelf ? "your blurbs" : "blurbs"}</div>
       {rows !== null && blurbs.length === 0 && (
         <div className="empty">
           Nothing here yet.
           <br />
-          Write a blurb on a movie or show and it'll show up here.
+          {isSelf ? "Write a blurb on a movie or show and it'll show up here." : ""}
         </div>
       )}
       {blurbs.map((r) => (
@@ -188,7 +206,7 @@ export default function TvJournal({ onBack, onOpen }: { onBack: () => void; onOp
       ))}
 
       <div className="section-title" style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-        <span>everything you've watched</span>
+        <span>{isSelf ? "everything you've watched" : "everything they've watched"}</span>
         <button
           className="btn-link"
           onClick={() => {
@@ -223,8 +241,7 @@ export default function TvJournal({ onBack, onOpen }: { onBack: () => void; onOp
           initial={cover ?? ""}
           onClose={() => setShowCoverModal(false)}
           onSaved={(url) => {
-            setJournalCover(url || null, "tv");
-            setCover(url || null);
+            saveCover(url);
             setShowCoverModal(false);
           }}
         />
@@ -279,7 +296,7 @@ function History({
   }
 
   if (groups.length === 0) {
-    return <div className="empty">Nothing here yet — tick off an episode or mark a movie watched.</div>;
+    return <div className="empty">Nothing here yet.</div>;
   }
 
   return (

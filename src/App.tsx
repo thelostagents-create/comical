@@ -8,6 +8,7 @@ import Feed from "./components/Feed";
 import Profile from "./components/Profile";
 import SeriesDetail from "./components/SeriesDetail";
 import Journal from "./components/Journal";
+import TvJournal from "./components/TvJournal";
 import Watch from "./components/Watch";
 import AccentPicker from "./components/AccentPicker";
 import AdminPanel from "./components/AdminPanel";
@@ -15,6 +16,8 @@ import NotificationsPanel from "./components/NotificationsPanel";
 import { Icon } from "./components/Icons";
 import { fetchUnreadNotificationCount } from "./lib/data";
 import { getThemeMode, setThemeMode, type ThemeMode } from "./theme";
+import type { JournalKind } from "./lib/journalPrefs";
+import type { Profile as ProfileType } from "./types";
 
 export type View =
   | { tab: "library" }
@@ -24,7 +27,7 @@ export type View =
   | { tab: "feed" }
   | { tab: "profile"; userId?: string }
   | { tab: "series"; seriesId: string; from: View }
-  | { tab: "journal"; from: View };
+  | { tab: "journal"; kind: JournalKind; owner?: ProfileType; from: View };
 
 function Shell() {
   const { profile, signOut } = useAuth();
@@ -54,8 +57,8 @@ function Shell() {
     setView({ tab: "profile", userId });
   }
 
-  function openJournal() {
-    setView((prev) => ({ tab: "journal", from: prev }));
+  function openJournal(kind: JournalKind, owner?: ProfileType) {
+    setView((prev) => ({ tab: "journal", kind, owner, from: prev }));
   }
 
   let body: JSX.Element;
@@ -68,9 +71,18 @@ function Shell() {
       />
     );
   } else if (view.tab === "journal") {
-    body = <Journal onBack={() => setView(view.from)} onOpenSeries={openSeries} />;
+    body =
+      view.kind === "tv" ? (
+        <TvJournal
+          owner={view.owner}
+          onBack={() => setView(view.from)}
+          onOpen={(titleId) => setView({ tab: "tv", titleId, journal: true })}
+        />
+      ) : (
+        <Journal owner={view.owner} onBack={() => setView(view.from)} onOpenSeries={openSeries} />
+      );
   } else if (view.tab === "library") {
-    body = <Library onOpenSeries={openSeries} onOpenJournal={openJournal} />;
+    body = <Library onOpenSeries={openSeries} onOpenJournal={() => openJournal("comics")} />;
   } else if (view.tab === "tv") {
     body = (
       <Watch titleId={view.titleId} journal={view.journal} onGo={(next) => setView({ tab: "tv", ...next })} />
@@ -88,11 +100,15 @@ function Shell() {
         isSelf={!view.userId || view.userId === profile!.id}
         onOpenSeries={openSeries}
         onOpenProfile={openProfile}
+        onOpenJournal={openJournal}
       />
     );
   }
 
-  const tab = view.tab === "series" || view.tab === "journal" ? view.from.tab : view.tab;
+  // Series pages and journals keep the tab they were opened from lit.
+  let origin = view;
+  while (origin.tab === "series" || origin.tab === "journal") origin = origin.from;
+  const tab = origin.tab;
 
   return (
     <div className="shell">
