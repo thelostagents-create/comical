@@ -222,7 +222,10 @@ export default function Journal({
               <RatingStars value={b.rating} size={12} />
             </div>
             <p className="blurb-review">"{b.review}"</p>
-            <div className="when">{timeAgo(b.at)}</div>
+            <div className="when">
+              {timeAgo(b.at)}
+              {b.private ? " · private" : ""}
+            </div>
           </div>
         ))}
 

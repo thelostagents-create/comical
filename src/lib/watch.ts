@@ -1,4 +1,5 @@
 // The TV tab's data, saved per user: movies from OMDb, shows from TVmaze.
+import { fetchPrivateBlurbs, removePrivateBlurb, savePrivateBlurb, type PrivateBlurb } from "./blurbs";
 import { supabase } from "./supabase";
 import { fetchShow, type Show } from "./tvmaze";
 
@@ -39,6 +40,8 @@ export interface WatchTitle {
   added_at: string;
   // Absent until 0017_tv_journal.sql has been run.
   review?: string;
+  // Added on reading your own private blurb; not a column.
+  review_private?: boolean;
   starred?: boolean;
   times_watched?: number;
   runtime_minutes?: number | null;
@@ -105,6 +108,23 @@ function fail(error: { code?: string; message: string }): never {
   throw new Error(error.message);
 }
 
+// Puts your own private blurb back on its title. Nobody else can read it.
+function withPrivate<T extends WatchTitle>(row: T, hidden: PrivateBlurb | undefined): T {
+  if (row.review || !hidden) return row;
+  return { ...row, review: hidden.review, reviewed_at: hidden.updated_at, review_private: true };
+}
+
+export async function saveWatchBlurb(id: string, userId: string, review: string, hidden: boolean) {
+  if (hidden && review) {
+    // The private copy goes first, so this fails before anything is cleared.
+    await savePrivateBlurb("watch_title_id", id, userId, review);
+    await updateWatchTitle(id, { review: "" });
+  } else {
+    await updateWatchTitle(id, { review });
+    await removePrivateBlurb("watch_title_id", id);
+  }
+}
+
 async function omdb<T>(query: string): Promise<T> {
   const { data, error } = await db().functions.invoke(`omdb?${query}`, { method: "GET" });
   if (!error) return data as T;
@@ -136,8 +156,9 @@ export async function fetchWatchList(userId: string): Promise<WatchRow[]> {
     .eq("user_id", userId)
     .order("added_at", { ascending: false });
   if (error) fail(error);
+  const hidden = await fetchPrivateBlurbs(userId, "watch_title_id");
   return ((data ?? []) as (WatchTitle & { watched_episodes: { count: number }[] })[]).map((row) => ({
-    ...row,
+    ...withPrivate(row, hidden.get(row.id)),
     watchedCount: row.watched_episodes[0]?.count ?? 0,
   }));
 }
@@ -145,7 +166,9 @@ export async function fetchWatchList(userId: string): Promise<WatchRow[]> {
 export async function getWatchTitle(id: string): Promise<WatchTitle> {
   const { data, error } = await db().from("watch_titles").select("*").eq("id", id).single();
   if (error) fail(error);
-  return data as WatchTitle;
+  const title = data as WatchTitle;
+  if (title.review) return title;
+  return withPrivate(title, (await fetchPrivateBlurbs(title.user_id, "watch_title_id")).get(title.id));
 }
 
 export async function addWatchTitle(userId: string, result: SearchResult): Promise<WatchTitle> {

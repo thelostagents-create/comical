@@ -1,3 +1,4 @@
+import { checkPrivateBlurbs, fetchPrivateBlurbs, removePrivateBlurb, savePrivateBlurb } from "./blurbs";
 import { supabase } from "./supabase";
 import type {
   Character,
@@ -405,7 +406,9 @@ export async function fetchMyRating(
     .eq("target_id", targetId)
     .maybeSingle();
   if (error) throw error;
-  return data;
+  if (!data || data.review) return data;
+  const hidden = (await fetchPrivateBlurbs(userId, "rating_id")).get(data.id);
+  return hidden ? { ...data, review: hidden.review, review_private: true } : data;
 }
 
 export async function upsertRating(input: {
@@ -414,14 +417,22 @@ export async function upsertRating(input: {
   target_id: string;
   rating: number;
   review: string;
+  review_private: boolean;
 }) {
-  const { error } = await db()
+  const { review, review_private, ...rest } = input;
+  const hidden = review_private && review !== "";
+  if (hidden) await checkPrivateBlurbs();
+  const { data, error } = await db()
     .from("ratings")
     .upsert(
-      { ...input, updated_at: new Date().toISOString() },
+      { ...rest, review: hidden ? "" : review, updated_at: new Date().toISOString() },
       { onConflict: "user_id,target_type,target_id" },
-    );
+    )
+    .select("id")
+    .single();
   if (error) throw error;
+  if (hidden) await savePrivateBlurb("rating_id", data.id, input.user_id, review);
+  else await removePrivateBlurb("rating_id", data.id);
 }
 
 // ---------------------------------------------------------------------------
@@ -690,6 +701,7 @@ export interface Blurb {
   label: string;
   targetType: RatingTargetType;
   targetId: string;
+  private?: boolean;
 }
 
 export async function fetchMyBlurbs(userId: string): Promise<Blurb[]> {
@@ -699,7 +711,10 @@ export async function fetchMyBlurbs(userId: string): Promise<Blurb[]> {
     .eq("user_id", userId)
     .order("updated_at", { ascending: false });
   if (error) throw error;
-  const withReview = (data ?? []).filter((r) => r.review.trim().length > 0);
+  const hidden = await fetchPrivateBlurbs(userId, "rating_id");
+  const withReview = (data ?? [])
+    .map((r) => (!r.review && hidden.has(r.id) ? { ...r, review: hidden.get(r.id)!.review, private: true } : r))
+    .filter((r) => r.review.trim().length > 0);
   if (withReview.length === 0) return [];
 
   const labelByRatingId = await labelRatings(withReview);
@@ -708,6 +723,7 @@ export async function fetchMyBlurbs(userId: string): Promise<Blurb[]> {
     at: r.updated_at,
     rating: r.rating,
     review: r.review,
+    private: r.private,
     targetType: r.target_type,
     targetId: r.target_id,
     label: labelByRatingId.get(r.id) ?? (r.target_type === "series" ? "a series" : "an issue"),

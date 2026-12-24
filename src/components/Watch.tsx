@@ -6,6 +6,7 @@ import {
   fetchWatchList,
   getWatchTitle,
   removeWatchTitle,
+  saveWatchBlurb,
   searchMovies,
   setEpisodesWatched,
   showPatch,
@@ -20,6 +21,7 @@ import {
   type WatchTitle,
 } from "../lib/watch";
 import { updateProfile } from "../lib/data";
+import BlurbAudience from "./BlurbAudience";
 import { journalCover } from "../lib/journalPrefs";
 import { withCardDefaults } from "../lib/profileCard";
 import { fetchShow, searchShows, type Episode } from "../lib/tvmaze";
@@ -382,16 +384,17 @@ function TitleDetail({ titleId, onBack }: { titleId: string; onBack: () => void 
             <Blurb
               note={
                 profile?.tv_journal_public
-                  ? "Public: others can read this under See reviews."
-                  : "Only you can see this while your TV journal is private."
+                  ? "Public: others can see this in your TV journal and under See reviews."
+                  : "Your TV journal is private, so only you can see this."
               }
               saved={title.review ?? ""}
-              onSave={async (review) => {
+              savedHidden={title.review_private ?? false}
+              onSave={async (review, hidden) => {
                 setError("");
                 try {
-                  await updateWatchTitle(titleId, { review });
+                  await saveWatchBlurb(titleId, title.user_id, review, hidden);
                   setSaved((n) => n + 1);
-                  setTitle((t) => (t ? { ...t, review } : t));
+                  setTitle((t) => (t ? { ...t, review, review_private: hidden && review !== "" } : t));
                 } catch (e) {
                   setError(message(e));
                 }
@@ -408,10 +411,21 @@ function TitleDetail({ titleId, onBack }: { titleId: string; onBack: () => void 
   );
 }
 
-function Blurb({ saved, note, onSave }: { saved: string; note: string; onSave: (review: string) => Promise<void> }) {
+function Blurb({
+  saved,
+  savedHidden,
+  note,
+  onSave,
+}: {
+  saved: string;
+  savedHidden: boolean;
+  note: string;
+  onSave: (review: string, hidden: boolean) => Promise<void>;
+}) {
   const [text, setText] = useState(saved);
+  const [hidden, setHidden] = useState(savedHidden);
   const [busy, setBusy] = useState(false);
-  const changed = text.trim() !== saved;
+  const changed = text.trim() !== saved || (hidden !== savedHidden && text.trim() !== "");
 
   return (
     <div style={{ marginTop: 12 }}>
@@ -419,7 +433,7 @@ function Blurb({ saved, note, onSave }: { saved: string; note: string; onSave: (
         <span>Your blurb</span>
         <textarea value={text} onChange={(e) => setText(e.target.value)} placeholder="What did you think?" />
       </label>
-      <div className="review-note" style={{ marginTop: 4 }}>{note}</div>
+      <BlurbAudience hidden={hidden} onChange={setHidden} note={note} />
       {(changed || busy) && (
         <button
           className="btn-primary"
@@ -427,7 +441,7 @@ function Blurb({ saved, note, onSave }: { saved: string; note: string; onSave: (
           disabled={busy}
           onClick={async () => {
             setBusy(true);
-            await onSave(text.trim());
+            await onSave(text.trim(), hidden);
             setBusy(false);
           }}
         >

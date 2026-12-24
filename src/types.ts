@@ -100,6 +100,8 @@ export interface Rating {
   target_id: string;
   rating: number;
   review: string;
+  // Added on reading your own private blurb; not a column.
+  review_private?: boolean;
   created_at: string;
   updated_at: string;
 }

@@ -18,6 +18,7 @@ import { journalCover } from "../lib/journalPrefs";
 import type { LibraryStatus, Series } from "../types";
 import { LIBRARY_STATUS_LABELS } from "../types";
 import { Icon } from "./Icons";
+import BlurbAudience from "./BlurbAudience";
 import Modal from "./Modal";
 import RatingStars from "./RatingStars";
 import { Toast, useToast } from "./Toast";
@@ -186,6 +187,8 @@ function AddSeriesModal({ onClose, onAdded }: { onClose: () => void; onAdded: ()
   const [chosen, setChosen] = useState<Series | null>(null);
   const [rating, setRating] = useState(0);
   const [notes, setNotes] = useState("");
+  const [hideNotes, setHideNotes] = useState(false);
+  const [saveError, setSaveError] = useState("");
   const [busy, setBusy] = useState(false);
   const [cvQuery, setCvQuery] = useState("");
   const [cvYear, setCvYear] = useState("");
@@ -276,15 +279,24 @@ function AddSeriesModal({ onClose, onAdded }: { onClose: () => void; onAdded: ()
   async function finalize() {
     if (!profile || !chosen) return;
     setBusy(true);
-    await addToLibrary(profile.id, chosen.id);
-    if (rating > 0) {
-      await upsertRating({
-        user_id: profile.id,
-        target_type: "series",
-        target_id: chosen.id,
-        rating,
-        review: notes.trim(),
-      });
+    setSaveError("");
+    try {
+      // The rating first, so a failed save leaves the form to try again.
+      if (rating > 0) {
+        await upsertRating({
+          user_id: profile.id,
+          target_type: "series",
+          target_id: chosen.id,
+          rating,
+          review: notes.trim(),
+          review_private: hideNotes,
+        });
+      }
+      await addToLibrary(profile.id, chosen.id);
+    } catch (e) {
+      setSaveError(e instanceof Error ? e.message : "Couldn't add it. Try again.");
+      setBusy(false);
+      return;
     }
     setBusy(false);
     onAdded();
@@ -441,6 +453,8 @@ function AddSeriesModal({ onClose, onAdded }: { onClose: () => void; onAdded: ()
               placeholder="What did you think so far?"
             />
           </label>
+          <BlurbAudience hidden={hideNotes} onChange={setHideNotes} note="Public: others can read it under See reviews and in the Feed." />
+          {saveError && <div className="auth-error">{saveError}</div>}
           <div className="modal-actions">
             <button className="btn-primary" disabled={busy} onClick={finalize}>
               Add to library

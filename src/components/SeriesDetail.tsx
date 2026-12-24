@@ -21,6 +21,7 @@ import {
 import type { Issue, LibraryEntry, LibraryStatus, Profile, Series } from "../types";
 import { LIBRARY_STATUS_LABELS } from "../types";
 import { Icon } from "./Icons";
+import BlurbAudience from "./BlurbAudience";
 import Modal from "./Modal";
 import RatingStars from "./RatingStars";
 import Reviews from "./Reviews";
@@ -46,6 +47,8 @@ export default function SeriesDetail({
   const [saved, setSaved] = useState(0);
   const [myRating, setMyRating] = useState(0);
   const [myReview, setMyReview] = useState("");
+  const [hideReview, setHideReview] = useState(false);
+  const [rateError, setRateError] = useState("");
   const [showRate, setShowRate] = useState(false);
   const [addedBy, setAddedBy] = useState<Profile | null>(null);
   const [readerCount, setReaderCount] = useState(0);
@@ -71,6 +74,7 @@ export default function SeriesDetail({
     if (mine) {
       setMyRating(mine.rating);
       setMyReview(mine.review);
+      setHideReview(mine.review_private ?? false);
     }
     setAddedBy(s.created_by ? await getProfile(s.created_by) : null);
     setReaderCount(readerTotal);
@@ -135,13 +139,20 @@ export default function SeriesDetail({
 
   async function submitRating() {
     if (!profile) return;
-    await upsertRating({
-      user_id: profile.id,
-      target_type: "series",
-      target_id: seriesId,
-      rating: myRating,
-      review: myReview.trim(),
-    });
+    setRateError("");
+    try {
+      await upsertRating({
+        user_id: profile.id,
+        target_type: "series",
+        target_id: seriesId,
+        rating: myRating,
+        review: myReview.trim(),
+        review_private: hideReview,
+      });
+    } catch (e) {
+      setRateError(e instanceof Error ? e.message : "Couldn't save your rating.");
+      return;
+    }
     setShowRate(false);
     setSaved((n) => n + 1);
     show("Rating saved");
@@ -264,7 +275,8 @@ export default function SeriesDetail({
             <span>Review (optional)</span>
             <textarea value={myReview} onChange={(e) => setMyReview(e.target.value)} />
           </label>
-          <div className="review-note">Public: others can read your review under See reviews.</div>
+          <BlurbAudience hidden={hideReview} onChange={setHideReview} note="Public: others can read it under See reviews and in the Feed." />
+          {rateError && <div className="auth-error">{rateError}</div>}
           <div className="modal-actions">
             <button className="btn-secondary" onClick={() => setShowRate(false)}>
               Cancel

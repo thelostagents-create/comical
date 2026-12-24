@@ -226,7 +226,12 @@ export default function TvJournal({
             <RatingStars value={r.rating ?? 0} size={12} />
           </div>
           <p className="blurb-review">"{r.review}"</p>
-          {r.reviewed_at && <div className="when">{timeAgo(r.reviewed_at)}</div>}
+          {r.reviewed_at && (
+            <div className="when">
+              {timeAgo(r.reviewed_at)}
+              {r.review_private ? " · private" : ""}
+            </div>
+          )}
         </div>
       ))}
 
