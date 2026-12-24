@@ -128,8 +128,8 @@ export default function EditProfileModal({
         </div>
       )}
 
-      <ImageField label="Banner image" value={bannerUrl} onChange={setBannerUrl} folder="profile-banners" />
       <ImageField label="Avatar photo" value={avatarUrl} onChange={setAvatarUrl} folder="avatars" />
+      <ImageField label="Banner image" value={bannerUrl} onChange={setBannerUrl} folder="profile-banners" />
       <label className="field">
         <span>Nickname (shown instead of your username)</span>
         <input
