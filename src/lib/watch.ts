@@ -1,5 +1,6 @@
-// The TV tab's data: movies and shows from OMDb, saved per user.
+// The TV tab's data, saved per user: movies from OMDb, shows from TVmaze.
 import { supabase } from "./supabase";
+import { fetchShow, type Show } from "./tvmaze";
 
 export type WatchKind = "movie" | "tv";
 export type WatchStatus = "plan_to_watch" | "watching" | "completed" | "dropped";
@@ -17,6 +18,8 @@ export interface SearchResult {
   title: string;
   year: string;
   posterUrl: string | null;
+  // Set on shows only.
+  tvmazeId?: number;
 }
 
 export interface WatchTitle {
@@ -29,6 +32,7 @@ export interface WatchTitle {
   year: string | null;
   overview: string;
   episode_count: number | null;
+  // For shows, {"tvmaze": id} once its totals have come from TVmaze.
   season_episodes: Record<string, number> | null;
   status: WatchStatus;
   rating: number | null;
@@ -44,11 +48,27 @@ export interface WatchTitle {
 
 export type WatchRow = WatchTitle & { watchedCount: number };
 
-// Minutes for one movie or episode. For a miniseries OMDb often lists the whole
-// series (WandaVision: 350), so a show "episode" over two hours is that total.
+export const tvmazeId = (title: WatchTitle) => title.season_episodes?.tvmaze;
+
+// Minutes for one movie or episode. Shows not yet refreshed from TVmaze still
+// hold OMDb's figure, which for a miniseries is often the whole series
+// (WandaVision: 350), so an "episode" over two hours is that total.
 export function episodeMinutes(title: WatchTitle) {
   const listed = title.runtime_minutes ?? 0;
-  return title.kind === "tv" && listed > 120 && title.episode_count ? listed / title.episode_count : listed;
+  const isTotal = title.kind === "tv" && !tvmazeId(title) && listed > 120 && title.episode_count;
+  return isTotal ? listed / title.episode_count! : listed;
+}
+
+// The changes that bring a saved show in line with TVmaze; empty if it already is.
+export function showPatch(title: WatchTitle, show: Show) {
+  const patch: Partial<Pick<WatchTitle, "episode_count" | "season_episodes" | "runtime_minutes" | "poster_url">> = {};
+  if (title.episode_count !== show.episodes.length) patch.episode_count = show.episodes.length;
+  if (tvmazeId(title) !== show.id) patch.season_episodes = { tvmaze: show.id };
+  if (!title.poster_url && show.posterUrl) patch.poster_url = show.posterUrl;
+  // The column is missing until 0017_tv_journal.sql has been run.
+  const runtime = show.runtime || Math.round(episodeMinutes({ ...title, episode_count: show.episodes.length }));
+  if (title.runtime_minutes !== undefined && title.runtime_minutes !== runtime) patch.runtime_minutes = runtime;
+  return patch;
 }
 
 // Starts at 0 and becomes 1 on finishing: marked Watched, or every episode of
@@ -99,18 +119,14 @@ async function omdb<T>(query: string): Promise<T> {
   throw new Error(body?.error ?? `The omdb function failed (${response.status}). Check its logs in Supabase.`);
 }
 
-export async function searchTitles(query: string) {
-  return omdb<{ results: SearchResult[]; tooMany: boolean }>(`resource=search&query=${encodeURIComponent(query)}`);
+export async function searchMovies(query: string) {
+  const found = await omdb<{ results: SearchResult[]; tooMany: boolean }>(`resource=search&query=${encodeURIComponent(query)}`);
+  return { ...found, results: found.results.filter((r) => r.kind === "movie") };
 }
 
 export async function fetchTitleInfo(imdbId: string) {
-  // `runtime` is missing until the omdb function has been updated.
-  return omdb<{ overview: string; seasons: number; runtime?: number }>(`resource=title&id=${imdbId}`);
-}
-
-export async function fetchSeason(imdbId: string, season: number) {
-  return (await omdb<{ episodes: { number: number; name: string }[] }>(`resource=season&id=${imdbId}&season=${season}`))
-    .episodes;
+  // For movies. `runtime` is missing until the omdb function has been updated.
+  return omdb<{ overview: string; runtime?: number }>(`resource=title&id=${imdbId}`);
 }
 
 export async function fetchWatchList(userId: string): Promise<WatchRow[]> {
@@ -134,7 +150,15 @@ export async function getWatchTitle(id: string): Promise<WatchTitle> {
 
 export async function addWatchTitle(userId: string, result: SearchResult): Promise<WatchTitle> {
   // Search results have no description, so it comes from the title itself.
-  const { overview, runtime } = await fetchTitleInfo(result.imdbId);
+  let details: { overview: string; runtime?: number };
+  let totals = {};
+  if (result.kind === "tv") {
+    const show = await fetchShow(result.imdbId, result.title, result.tvmazeId);
+    details = show;
+    totals = { episode_count: show.episodes.length, season_episodes: { tvmaze: show.id } };
+  } else {
+    details = await fetchTitleInfo(result.imdbId);
+  }
   const { data, error } = await db()
     .from("watch_titles")
     .insert({
@@ -144,19 +168,20 @@ export async function addWatchTitle(userId: string, result: SearchResult): Promi
       title: result.title,
       poster_url: result.posterUrl,
       year: result.year,
-      overview,
+      overview: details.overview,
+      ...totals,
     })
     .select()
     .single();
   if (error) fail(error);
   // Saved separately so adding still works before 0017_tv_journal.sql is run.
-  if (runtime !== undefined) await updateWatchTitle(data.id, { runtime_minutes: runtime }).catch(() => {});
+  if (details.runtime !== undefined) await updateWatchTitle(data.id, { runtime_minutes: details.runtime }).catch(() => {});
   return data as WatchTitle;
 }
 
 export async function updateWatchTitle(
   id: string,
-  patch: Partial<Pick<WatchTitle, "status" | "rating" | "review" | "starred" | "times_watched" | "runtime_minutes" | "episode_count" | "season_episodes">>,
+  patch: Partial<Pick<WatchTitle, "status" | "rating" | "review" | "starred" | "times_watched" | "runtime_minutes" | "episode_count" | "season_episodes" | "poster_url">>,
 ) {
   const { error } = await db().from("watch_titles").update(patch).eq("id", id);
   if (error) fail(error);

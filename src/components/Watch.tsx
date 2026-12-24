@@ -1,16 +1,16 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useAuth } from "../auth";
 import {
   addWatchTitle,
-  fetchSeason,
-  fetchTitleInfo,
   fetchWatchedEpisodes,
   fetchWatchList,
   getWatchTitle,
   removeWatchTitle,
-  searchTitles,
+  searchMovies,
   setEpisodesWatched,
+  showPatch,
   timesWatched,
+  tvmazeId,
   updateWatchTitle,
   WATCH_STATUS_LABELS,
   type SearchResult,
@@ -20,6 +20,7 @@ import {
   type WatchTitle,
 } from "../lib/watch";
 import { journalCover } from "../lib/journalPrefs";
+import { fetchShow, searchShows, type Episode } from "../lib/tvmaze";
 import { Icon } from "./Icons";
 import Modal from "./Modal";
 import RatingStars from "./RatingStars";
@@ -38,7 +39,7 @@ const message = (e: unknown) => (e instanceof Error ? e.message : "Something wen
 function Credit() {
   return (
     <div className="sub" style={{ textAlign: "center", fontSize: 10, opacity: 0.6, marginTop: 18 }}>
-      Movie and TV data from OMDb (CC BY-NC 4.0)
+      Shows from TVmaze (CC BY-SA). Movies from OMDb (CC BY-NC 4.0).
     </div>
   );
 }
@@ -170,14 +171,17 @@ function AddModal({
       return;
     }
     const t = setTimeout(async () => {
-      try {
-        const found = await searchTitles(query.trim());
-        if (stale) return;
-        setResults(found.results);
-        setTooMany(found.tooMany);
-      } catch (e) {
-        if (!stale) setError(message(e));
-      }
+      // One failing source shouldn't hide the other's results.
+      const [shows, movies] = await Promise.allSettled([searchShows(query.trim()), searchMovies(query.trim())]);
+      if (stale) return;
+      const a = shows.status === "fulfilled" ? shows.value : [];
+      const b = movies.status === "fulfilled" ? movies.value.results : [];
+      // Alternated, so neither kind gets buried under the other.
+      const mixed = Array.from({ length: Math.max(a.length, b.length) }, (_, i) => [a[i], b[i]]).flat();
+      setResults(mixed.filter(Boolean) as SearchResult[]);
+      setTooMany(movies.status === "fulfilled" && movies.value.tooMany);
+      const failed = [shows, movies].find((r) => r.status === "rejected");
+      if (failed) setError(message((failed as PromiseRejectedResult).reason));
     }, 600); // OMDb allows 1,000 requests a day, so wait for a pause in typing.
     return () => {
       stale = true;
@@ -187,7 +191,9 @@ function AddModal({
 
   async function pick(result: SearchResult) {
     if (!profile || busy) return;
-    const existing = rows.find((r) => r.kind === result.kind && r.imdb_id === result.imdbId);
+    const existing = rows.find(
+      (r) => r.kind === result.kind && (r.imdb_id === result.imdbId || (!!result.tvmazeId && tvmazeId(r) === result.tvmazeId)),
+    );
     if (existing) return onOpen(existing.id);
     setBusy(true);
     try {
@@ -207,7 +213,7 @@ function AddModal({
       {error && <div className="auth-error">{error}</div>}
       <div>
         {results?.map((r) => (
-          <div className="card series-row" key={r.imdbId} onClick={() => pick(r)}>
+          <div className="card series-row" key={`${r.kind}-${r.imdbId}-${r.tvmazeId ?? ""}`} onClick={() => pick(r)}>
             <WatchPoster url={r.posterUrl} title={r.title} />
             <div className="meta">
               <h3>{r.title}</h3>
@@ -237,7 +243,7 @@ function TitleDetail({ titleId, onBack }: { titleId: string; onBack: () => void 
     getWatchTitle(titleId).then(setTitle, (e) => setError(message(e)));
   }, [titleId]);
 
-  async function save(patch: Partial<Pick<WatchTitle, "status" | "rating" | "episode_count" | "season_episodes" | "times_watched">>) {
+  async function save(patch: Partial<Pick<WatchTitle, "status" | "rating" | "episode_count" | "season_episodes" | "times_watched" | "runtime_minutes" | "poster_url">>) {
     setTitle((t) => (t ? { ...t, ...patch } : t));
     try {
       await updateWatchTitle(titleId, patch);
@@ -450,62 +456,33 @@ function Episodes({
 }: {
   title: WatchTitle;
   onSeen: (count: number) => void;
-  onCount: (patch: Pick<WatchTitle, "episode_count" | "season_episodes">) => void;
+  onCount: (patch: ReturnType<typeof showPatch>) => void;
 }) {
-  const [seasons, setSeasons] = useState<number[]>([]);
-  const [season, setSeason] = useState<number | null>(null);
-  const [episodes, setEpisodes] = useState<{ number: number; name: string }[] | null>(null);
+  const [all, setAll] = useState<Episode[] | null>(null);
+  const [picked, setPicked] = useState<number | null>(null);
   const [watched, setWatched] = useState<Set<string>>(new Set());
   const [error, setError] = useState("");
-  const loaded = useRef(new Map<number, ReturnType<typeof fetchSeason>>());
 
   useEffect(() => onSeen(watched.size), [watched, onSeen]);
 
-  // Each season is requested once per visit, to go easy on OMDb's daily limit.
-  function loadSeason(n: number) {
-    let list = loaded.current.get(n);
-    if (!list) {
-      list = fetchSeason(title.imdb_id, n);
-      loaded.current.set(n, list);
-      list.catch(() => loaded.current.delete(n));
-    }
-    return list;
-  }
-
   useEffect(() => {
     async function load() {
-      const [info, seen] = await Promise.all([fetchTitleInfo(title.imdb_id), fetchWatchedEpisodes(title.id)]);
-      const numbers = Array.from({ length: info.seasons }, (_, i) => i + 1);
+      const [show, seen] = await Promise.all([
+        fetchShow(title.imdb_id, title.title, tvmazeId(title)),
+        fetchWatchedEpisodes(title.id),
+      ]);
       setWatched(seen);
-      setSeasons(numbers);
-      setSeason(numbers[0] ?? null);
-      if (numbers.length === 0) return setEpisodes([]);
-
-      // Only unseen seasons are counted, plus the latest, where new episodes appear.
-      const counts = { ...title.season_episodes };
-      const stale = numbers.filter((n) => counts[n] === undefined || n === info.seasons);
-      const lists = await Promise.all(stale.map(loadSeason));
-      stale.forEach((n, i) => (counts[n] = lists[i].length));
-      const total = Object.values(counts).reduce((sum, n) => sum + n, 0);
-      if (total !== title.episode_count) onCount({ episode_count: total, season_episodes: counts });
+      setAll(show.episodes);
+      const patch = showPatch(title, show);
+      if (Object.keys(patch).length) onCount(patch);
     }
     load().catch((e) => setError(message(e)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [title.id]);
 
-  useEffect(() => {
-    if (season === null) return;
-    let stale = false;
-    setEpisodes(null);
-    loadSeason(season).then(
-      (list) => !stale && setEpisodes(list),
-      (e) => !stale && setError(message(e)),
-    );
-    return () => {
-      stale = true;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [season, title.id]);
+  const seasons = [...new Set(all?.map((e) => e.season))];
+  const season = picked ?? seasons[0] ?? null;
+  const episodes = all?.filter((e) => e.season === season) ?? null;
 
   async function mark(numbers: number[], value: boolean) {
     if (season === null) return;
@@ -533,7 +510,7 @@ function Episodes({
 
       <div className="tabs-inline" style={{ marginBottom: 12 }}>
         {seasons.map((n) => (
-          <button key={n} className={season === n ? "active" : ""} onClick={() => setSeason(n)}>
+          <button key={n} className={season === n ? "active" : ""} onClick={() => setPicked(n)}>
             Season {n}
           </button>
         ))}

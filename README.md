@@ -84,7 +84,8 @@ readers to see their activity — a Goodreads-style tracker for comics.
   You're notified when someone reacts to or replies to your Fandom post, or
   follows you (never for your own actions on your own stuff). Tap the bell
   to see recent activity and jump to it; opening the list marks it read.
-- **TV** — a separate tab for movies and shows (data from OMDb): search and
+- **TV** — a separate tab for movies and shows (movies from OMDb, shows from
+  TVmaze, which needs no key): search and
   add, set a status, rate out of 5, and tick off episodes season by season.
   Needs `0016_watch.sql` and the `omdb` edge function (deploy it, then add an
   `OMDB_API_KEY` secret with a free key from omdbapi.com).

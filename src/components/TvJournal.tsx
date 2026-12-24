@@ -8,11 +8,15 @@ import {
   fetchTitleInfo,
   fetchWatchList,
   plays,
+  showPatch,
+  timesWatched,
+  tvmazeId,
   updateWatchTitle,
   type EpisodeRead,
   type WatchRow,
 } from "../lib/watch";
 import type { Profile } from "../types";
+import { fetchShow } from "../lib/tvmaze";
 import { Icon } from "./Icons";
 import JournalVisibility from "./JournalVisibility";
 import { CoverModal } from "./Journal";
@@ -68,14 +72,33 @@ export default function TvJournal({
       if (stale) return;
       setRows(list);
       if (!isSelf) return;
-      // Titles added before running times were saved get theirs looked up once.
-      for (const row of list.filter((r) => plays(r) > 0 && r.runtime_minutes == null)) {
+      // Shows not yet refreshed from TVmaze, and movies with no running time saved.
+      const behind = list.filter((r) =>
+        r.kind === "tv"
+          ? (!tvmazeId(r) || r.runtime_minutes == null) && (r.watchedCount > 0 || timesWatched(r, r.watchedCount) > 0)
+          : plays(r) > 0 && r.runtime_minutes == null,
+      );
+      for (const row of behind) {
         if (row.runtime_minutes === undefined) return setMinutesNote("To count minutes, run 0017_tv_journal.sql in Supabase.");
-        const { runtime } = await fetchTitleInfo(row.imdb_id);
-        if (stale) return;
-        if (runtime === undefined) return setMinutesNote("To count minutes, update the omdb function in Supabase.");
-        await updateWatchTitle(row.id, { runtime_minutes: runtime });
-        setRows((prev) => prev!.map((r) => (r.id === row.id ? { ...r, runtime_minutes: runtime } : r)));
+        try {
+          let patch: ReturnType<typeof showPatch>;
+          if (row.kind === "tv") {
+            patch = showPatch(row, await fetchShow(row.imdb_id, row.title));
+          } else {
+            const { runtime } = await fetchTitleInfo(row.imdb_id);
+            if (runtime === undefined) {
+              setMinutesNote("To count minutes, update the omdb function in Supabase.");
+              continue;
+            }
+            patch = { runtime_minutes: runtime };
+          }
+          if (stale) return;
+          await updateWatchTitle(row.id, patch);
+          setRows((prev) => prev!.map((r) => (r.id === row.id ? { ...r, ...patch } : r)));
+        } catch (e) {
+          // One title that can't be looked up shouldn't stop the rest.
+          if (!stale) setError(message(e));
+        }
       }
     }
     load().catch((e) => setError(message(e)));
