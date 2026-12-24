@@ -13,10 +13,9 @@ const USER_AGENT = "Comical/1.0 (+https://github.com/thelostagents-create/comica
 // `/issues/` list filtered by volume) never return `character_credits` —
 // that field only comes back from a single issue's own detail endpoint. So
 // character data costs one extra upstream request per issue, on top of the
-// 200-requests/hour free-tier budget. Kept deliberately well under the
-// client's own MAX_IMPORTED_ISSUES (60) so one import can't eat most of an
-// hour's quota by itself, and paced gently (small concurrent batches, a
-// delay between them) instead of firing everything at once.
+// 200-requests/hour free-tier budget. Only the first few issues get that
+// lookup; every issue is still returned. Lookups are paced gently (small
+// concurrent batches, a delay between them) instead of firing at once.
 const MAX_ISSUES_WITH_CHARACTERS = 25;
 const ISSUE_DETAIL_BATCH_SIZE = 3;
 const BATCH_DELAY_MS = 500;
@@ -150,23 +149,25 @@ Deno.serve(async (req) => {
 
       const issueRefs = (v?.issues ?? [])
         .map((i) => ({ id: i.id, issueNumber: i.issue_number, title: i.name ?? "" }))
-        .sort((a, b) => parseFloat(a.issueNumber) - parseFloat(b.issueNumber))
-        .slice(0, MAX_ISSUES_WITH_CHARACTERS);
+        .sort((a, b) => parseFloat(a.issueNumber) - parseFloat(b.issueNumber));
+      // characters=0 skips the per-issue lookups when only the list is needed.
+      const lookupCount = url.searchParams.get("characters") === "0" ? 0 : MAX_ISSUES_WITH_CHARACTERS;
+      const lookupRefs = issueRefs.slice(0, lookupCount);
 
       const issues: { id: string; issueNumber: string; title: string; characters: { comicvineId: string; name: string }[] }[] = [];
       let characterFetchWarning: string | null = null;
       let rateLimited = false;
-      for (let i = 0; i < issueRefs.length; i += ISSUE_DETAIL_BATCH_SIZE) {
+      for (let i = 0; i < lookupRefs.length; i += ISSUE_DETAIL_BATCH_SIZE) {
         if (rateLimited) {
           // Stop spending more of an already-exhausted quota — the rest of
           // this volume's issues just import with no character data.
           issues.push(
-            ...issueRefs.slice(i).map((ref) => ({ id: String(ref.id), issueNumber: ref.issueNumber, title: ref.title, characters: [] })),
+            ...lookupRefs.slice(i).map((ref) => ({ id: String(ref.id), issueNumber: ref.issueNumber, title: ref.title, characters: [] })),
           );
           break;
         }
         if (i > 0) await delay(BATCH_DELAY_MS);
-        const batch = issueRefs.slice(i, i + ISSUE_DETAIL_BATCH_SIZE);
+        const batch = lookupRefs.slice(i, i + ISSUE_DETAIL_BATCH_SIZE);
         const detailed = await Promise.all(
           batch.map(async (ref) => {
             try {
@@ -196,6 +197,9 @@ Deno.serve(async (req) => {
         );
         issues.push(...detailed);
       }
+      issues.push(
+        ...issueRefs.slice(lookupCount).map((ref) => ({ id: String(ref.id), issueNumber: ref.issueNumber, title: ref.title, characters: [] })),
+      );
 
       return json({ volume: mapVolume(v), issues, characterFetchWarning });
     }

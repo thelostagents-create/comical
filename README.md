@@ -273,13 +273,14 @@ and favorite-character runs will simply stay empty for them.
    limited to 200 requests/hour. Character data (and character photos) only
    come from an issue's/character's own detail endpoint (Comic Vine doesn't
    include either on bulk/list endpoints), so a series import costs roughly
-   1 (volume) + 1 per issue (capped at 25, regardless of how many issues the
-   series actually has) + 1 per *new* character encountered (capped at 15
+   1 (volume) + 1 per issue for the first 25 (every issue is imported, but
+   only those get character data) + 1 per *new* character encountered (capped at 15
    per import) — at most about 40 requests, a fifth of the hourly budget,
    paced in small batches with a delay between them rather than fired all at
    once. Characters already in your catalog don't re-cost a request, and
-   issues beyond the 25-issue cap still import fine, just without character
-   data.
+   issues past the first 25 still import fine, just without character
+   data. A comic that was imported with only some of its issues has a "Get
+   missing issues" button at the bottom of its page.
 
 ### Data model
 

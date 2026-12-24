@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useAuth } from "../auth";
 import {
   addToLibrary,
-  createIssue,
+  createIssues,
   createSeries,
   fetchLibrary,
   fetchRecentSeries,
@@ -23,7 +23,6 @@ import Modal from "./Modal";
 import RatingStars from "./RatingStars";
 import { Toast, useToast } from "./Toast";
 
-const MAX_IMPORTED_ISSUES = 60;
 // Fetching a character's photo costs its own Comic Vine request — cap how
 // many *new* characters a single import will fetch one for, so a run with a
 // huge cast can't blow through the rate limit by itself. Characters beyond
@@ -257,14 +256,19 @@ function AddSeriesModal({ onClose, onAdded }: { onClose: () => void; onAdded: ()
       });
       const characterCache = new Map<string, string>(); // comicvineId -> character id
       let newCharacterImageFetches = 0;
-      for (const issue of issues.slice(0, MAX_IMPORTED_ISSUES)) {
-        const createdIssue = await createIssue({
+      const created = await createIssues(
+        issues.map((issue) => ({
           series_id: series.id,
           issue_number: issue.issueNumber,
           title: issue.title,
           cover_url: null,
           created_by: profile.id,
-        });
+        })),
+      );
+      const issueIds = new Map(created.map((i) => [i.issue_number, i.id]));
+      for (const issue of issues) {
+        const issueId = issueIds.get(issue.issueNumber);
+        if (!issueId) continue;
         if (issue.characters.length > 0) {
           const characterIds = await Promise.all(
             issue.characters.map(async (c) => {
@@ -285,7 +289,7 @@ function AddSeriesModal({ onClose, onAdded }: { onClose: () => void; onAdded: ()
               return characterId;
             }),
           );
-          await linkIssueCharacters(createdIssue.id, characterIds);
+          await linkIssueCharacters(issueId, characterIds);
         }
       }
       setChosen(series);

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useAuth } from "../auth";
 import {
+  addMissingIssues,
   addToLibrary,
   fetchMyRating,
   fetchRatingSummary,
@@ -46,6 +47,8 @@ export default function SeriesDetail({
   const [showRate, setShowRate] = useState(false);
   const [addedBy, setAddedBy] = useState<Profile | null>(null);
   const [readerCount, setReaderCount] = useState(0);
+  const [fetching, setFetching] = useState(false);
+  const [fetchNote, setFetchNote] = useState("");
   const { message, show } = useToast();
 
   async function reload() {
@@ -108,6 +111,21 @@ export default function SeriesDetail({
     const starred = !entry.starred;
     setEntry({ ...entry, starred });
     await setLibraryStarred(entry.id, starred);
+  }
+
+  async function handleGetMissing() {
+    if (!profile || !series) return;
+    setFetching(true);
+    setFetchNote("");
+    try {
+      const note = await addMissingIssues(series, profile.id);
+      setIssues(await listIssues(seriesId));
+      setFetchNote(note);
+    } catch (e) {
+      setFetchNote(e instanceof Error ? e.message : "Couldn't reach Comic Vine.");
+    } finally {
+      setFetching(false);
+    }
   }
 
   async function submitRating() {
@@ -222,6 +240,15 @@ export default function SeriesDetail({
           </div>
         ))}
       </div>
+
+      {series.cover_url?.includes("comicvine") && (
+        <div style={{ textAlign: "center", marginTop: 12 }}>
+          <button className="btn-secondary" disabled={fetching} onClick={handleGetMissing}>
+            {fetching ? "Checking Comic Vine…" : "Get missing issues"}
+          </button>
+          {fetchNote && <div className="sub" style={{ marginTop: 8 }}>{fetchNote}</div>}
+        </div>
+      )}
 
       <Toast message={message} />
 

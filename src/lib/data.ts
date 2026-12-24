@@ -79,26 +79,39 @@ export async function createSeries(input: {
   return data;
 }
 
-export async function listIssues(seriesId: string): Promise<Issue[]> {
-  const { data, error } = await db()
-    .from("issues")
-    .select("*")
-    .eq("series_id", seriesId)
-    .order("created_at");
-  if (error) throw error;
-  return data ?? [];
+// Supabase returns at most 1000 rows per request, so long runs need paging.
+async function fetchAllRows<T>(page: (from: number, to: number) => PromiseLike<{ data: unknown; error: unknown }>): Promise<T[]> {
+  const rows: T[] = [];
+  for (;;) {
+    const { data, error } = await page(rows.length, rows.length + 999);
+    if (error) throw error;
+    const batch = (data ?? []) as T[];
+    rows.push(...batch);
+    if (batch.length < 1000) return rows;
+  }
 }
 
-export async function createIssue(input: {
-  series_id: string;
-  issue_number: string;
-  title: string;
-  cover_url: string | null;
-  created_by: string;
-}): Promise<Issue> {
-  const { data, error } = await db().from("issues").insert(input).select().single();
-  if (error) throw error;
-  return data;
+export async function listIssues(seriesId: string): Promise<Issue[]> {
+  const issues = await fetchAllRows<Issue>((from, to) =>
+    db().from("issues").select("*").eq("series_id", seriesId).order("created_at").order("id").range(from, to),
+  );
+  return issues.sort((a, b) => (parseFloat(a.issue_number) || 0) - (parseFloat(b.issue_number) || 0));
+}
+
+// Returns only the rows that were actually new.
+export async function createIssues(
+  input: { series_id: string; issue_number: string; title: string; cover_url: string | null; created_by: string }[],
+): Promise<Issue[]> {
+  const created: Issue[] = [];
+  for (let i = 0; i < input.length; i += 500) {
+    const { data, error } = await db()
+      .from("issues")
+      .upsert(input.slice(i, i + 500), { onConflict: "series_id,issue_number", ignoreDuplicates: true })
+      .select();
+    if (error) throw error;
+    created.push(...(data ?? []));
+  }
+  return created;
 }
 
 // ---------------------------------------------------------------------------
@@ -261,25 +274,26 @@ export async function fetchLibrary(userId: string, limit?: number, offset = 0): 
   if (rows.length === 0) return [];
 
   const seriesIds = rows.map((r) => r.series_id);
-  const { data: issues, error: issuesErr } = await db()
-    .from("issues")
-    .select("id, series_id")
-    .in("series_id", seriesIds);
-  if (issuesErr) throw issuesErr;
+  const issues = await fetchAllRows<{ series_id: string }>((from, to) =>
+    db().from("issues").select("id, series_id").in("series_id", seriesIds).order("id").range(from, to),
+  );
 
-  const { data: reads, error: readsErr } = await db()
-    .from("reads")
-    .select("issue_id, issues!inner(series_id)")
-    .eq("user_id", userId)
-    .in("issues.series_id", seriesIds);
-  if (readsErr) throw readsErr;
+  const reads = await fetchAllRows<{ issues: { series_id: string } }>((from, to) =>
+    db()
+      .from("reads")
+      .select("id, issue_id, issues!inner(series_id)")
+      .eq("user_id", userId)
+      .in("issues.series_id", seriesIds)
+      .order("id")
+      .range(from, to),
+  );
 
   const issueCountBySeries = new Map<string, number>();
-  for (const i of issues ?? []) {
+  for (const i of issues) {
     issueCountBySeries.set(i.series_id, (issueCountBySeries.get(i.series_id) ?? 0) + 1);
   }
   const readCountBySeries = new Map<string, number>();
-  for (const r of (reads ?? []) as unknown as { issues: { series_id: string } }[]) {
+  for (const r of reads) {
     const sid = r.issues.series_id;
     readCountBySeries.set(sid, (readCountBySeries.get(sid) ?? 0) + 1);
   }
@@ -348,13 +362,15 @@ export async function setLibraryStarred(entryId: string, starred: boolean) {
 // ---------------------------------------------------------------------------
 
 export async function listMyReadsForSeries(userId: string, seriesId: string): Promise<Read[]> {
-  const { data, error } = await db()
-    .from("reads")
-    .select("*, issues!inner(series_id)")
-    .eq("user_id", userId)
-    .eq("issues.series_id", seriesId);
-  if (error) throw error;
-  return data ?? [];
+  return fetchAllRows<Read & { issues: { series_id: string } }>((from, to) =>
+    db()
+      .from("reads")
+      .select("*, issues!inner(series_id)")
+      .eq("user_id", userId)
+      .eq("issues.series_id", seriesId)
+      .order("id")
+      .range(from, to),
+  );
 }
 
 export async function markRead(userId: string, issueId: string) {
@@ -752,8 +768,31 @@ export async function searchComicVine(query: string): Promise<ComicVineVolume[]>
 
 export async function getComicVineVolume(
   id: string,
+  { characters = true } = {},
 ): Promise<{ volume: ComicVineVolume | null; issues: ComicVineIssue[]; characterFetchWarning: string | null }> {
-  return invokeComicVine(`resource=volume&id=${encodeURIComponent(id)}`);
+  return invokeComicVine(`resource=volume&id=${encodeURIComponent(id)}${characters ? "" : "&characters=0"}`);
+}
+
+// Series don't store their Comic Vine id, but the cover URL came straight from
+// the volume, so it identifies the right one among same-named runs.
+export async function addMissingIssues(series: Series, userId: string): Promise<string> {
+  const results = await searchComicVine(series.title);
+  const sameRun = results.filter(
+    (v) => v.name === series.title && v.startYear === series.start_year && v.publisher === series.publisher,
+  );
+  const volume = results.find((v) => v.imageUrl === series.cover_url) ?? (sameRun.length === 1 ? sameRun[0] : null);
+  if (!volume) return "Couldn't find this comic on Comic Vine.";
+
+  const { issues } = await getComicVineVolume(volume.id, { characters: false });
+  const created = await createIssues(
+    issues.map((i) => ({ series_id: series.id, issue_number: i.issueNumber, title: i.title, cover_url: null, created_by: userId })),
+  );
+  const added = created.length === 1 ? "Added 1 issue." : `Added ${created.length} issues.`;
+  // Exactly 25 out of more means the old version of the edge function is still deployed.
+  if (issues.length === 25 && (volume.issueCount ?? 0) > 25) {
+    return `${added} The comicvine function on Supabase needs updating to get the rest.`;
+  }
+  return created.length ? added : "No missing issues found.";
 }
 
 export interface ComicVineCharacter {
