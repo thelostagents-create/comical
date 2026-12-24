@@ -51,7 +51,7 @@ export default function ProfileCard({
       <div
         style={{
           background: card.accentColor,
-          color: card.textColor,
+          color: card.cardColor,
           borderRadius: 10,
           padding: "8px 14px",
           fontWeight: 700,
