@@ -235,20 +235,6 @@ export default function SeriesDetail({
         issues {issues.length > 0 && `· ${readCount}/${issues.length} read`}
       </div>
 
-      {series.cover_url?.includes("comicvine") && (
-        <div style={{ textAlign: "center", marginBottom: 12 }}>
-          <div style={{ display: "flex", gap: 8, justifyContent: "center", flexWrap: "wrap" }}>
-            <button className="btn-secondary" disabled={fetching !== null} onClick={() => handleFetch("issues")}>
-              {fetching === "issues" ? "Checking Comic Vine…" : "Get missing issues"}
-            </button>
-            <button className="btn-secondary" disabled={fetching !== null} onClick={() => handleFetch("characters")}>
-              {fetching === "characters" ? "Getting characters…" : "Get more characters"}
-            </button>
-          </div>
-          {fetchNote && <div className="sub" style={{ marginTop: 8 }}>{fetchNote}</div>}
-        </div>
-      )}
-
       <div className="card">
         {issues.length === 0 && <div className="empty">No issues logged yet.</div>}
         {issues.map((issue) => (
@@ -265,6 +251,20 @@ export default function SeriesDetail({
           </div>
         ))}
       </div>
+
+      {series.cover_url?.includes("comicvine") && (
+        <div style={{ textAlign: "center", marginTop: 12 }}>
+          <div style={{ display: "flex", gap: 8, justifyContent: "center", flexWrap: "wrap" }}>
+            <button className="btn-secondary" disabled={fetching !== null} onClick={() => handleFetch("issues")}>
+              {fetching === "issues" ? "Checking Comic Vine…" : "Get missing issues"}
+            </button>
+            <button className="btn-secondary" disabled={fetching !== null} onClick={() => handleFetch("characters")}>
+              {fetching === "characters" ? "Getting characters…" : "Get more characters"}
+            </button>
+          </div>
+          {fetchNote && <div className="sub" style={{ marginTop: 8 }}>{fetchNote}</div>}
+        </div>
+      )}
 
       <Toast message={message} />
 
