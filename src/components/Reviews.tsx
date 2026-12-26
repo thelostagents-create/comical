@@ -5,6 +5,7 @@ import { timeAgo } from "../lib/format";
 import { fetchReviews, setReviewVote, type Review, type Reviews as Data, type ReviewTarget, type Vote } from "../lib/reviews";
 import Modal from "./Modal";
 import RatingStars from "./RatingStars";
+import StarFilter from "./StarFilter";
 
 // The average out of 5 and a button that opens everyone's reviews.
 // Change `version` to load again after saving your own rating or review.
@@ -12,6 +13,7 @@ export default function Reviews({ target, name, version }: { target: ReviewTarge
   const { profile } = useAuth();
   const [data, setData] = useState<Data | null>(null);
   const [open, setOpen] = useState(false);
+  const [stars, setStars] = useState(0);
   const [error, setError] = useState("");
   const key = target.kind === "series" ? target.id : `${target.kind}:${target.imdbId}`;
 
@@ -52,6 +54,7 @@ export default function Reviews({ target, name, version }: { target: ReviewTarge
   }
 
   const count = data?.reviews.length ?? 0;
+  const shown = data?.reviews.filter((r) => !stars || r.rating === stars) ?? [];
 
   return (
     <div style={{ marginTop: 10 }}>
@@ -61,7 +64,14 @@ export default function Reviews({ target, name, version }: { target: ReviewTarge
           {!data ? "…" : data.average ? `${data.average.toFixed(1)} out of 5 (${data.ratings})` : "No ratings yet"}
         </span>
       </div>
-      <button className="btn-secondary" style={{ marginTop: 8 }} onClick={() => setOpen(true)}>
+      <button
+        className="btn-secondary"
+        style={{ marginTop: 8 }}
+        onClick={() => {
+          setStars(0);
+          setOpen(true);
+        }}
+      >
         See reviews{count ? ` (${count})` : ""}
       </button>
       {error && !open && <div className="auth-error">{error}</div>}
@@ -79,8 +89,11 @@ export default function Reviews({ target, name, version }: { target: ReviewTarge
           {data && !data.canVote && (
             <div className="review-note">Likes aren't set up yet: run 0020_review_votes.sql in Supabase.</div>
           )}
-          {data && count === 0 && <div className="empty">No written reviews yet.</div>}
-          {data?.reviews.map((review) => {
+          {count > 0 && <StarFilter value={stars} onChange={setStars} />}
+          {data && shown.length === 0 && (
+            <div className="empty">{count ? `No written ${stars}★ reviews.` : "No written reviews yet."}</div>
+          )}
+          {data && shown.map((review) => {
             const own = review.author.id === profile?.id;
             return (
               <div className="card review" key={review.id}>

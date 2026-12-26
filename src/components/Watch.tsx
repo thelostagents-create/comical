@@ -28,6 +28,7 @@ import { fetchShow, searchShows, type Episode } from "../lib/tvmaze";
 import { Icon } from "./Icons";
 import Modal from "./Modal";
 import RatingStars from "./RatingStars";
+import StarFilter from "./StarFilter";
 import Reviews from "./Reviews";
 import TvJournal from "./TvJournal";
 import WatchCover from "./WatchCover";
@@ -71,6 +72,7 @@ function WatchList({
   const { profile } = useAuth();
   const [rows, setRows] = useState<WatchRow[] | null>(null);
   const [filter, setFilter] = useState<WatchKind | "all">("all");
+  const [stars, setStars] = useState(0);
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState("");
 
@@ -80,9 +82,9 @@ function WatchList({
   }, [profile]);
 
   // Starred first, like the comic library; otherwise newest first.
-  const visible = (rows?.filter((r) => filter === "all" || r.kind === filter) ?? []).sort(
-    (a, b) => Number(!!b.starred) - Number(!!a.starred),
-  );
+  const visible = (
+    rows?.filter((r) => (filter === "all" || r.kind === filter) && (!stars || r.rating === stars)) ?? []
+  ).sort((a, b) => Number(!!b.starred) - Number(!!a.starred));
 
   return (
     <div>
@@ -96,13 +98,21 @@ function WatchList({
         ))}
       </div>
 
+      <StarFilter value={stars} onChange={setStars} />
+
       {error && <div className="auth-error">{error}</div>}
       {rows === null && !error && <div className="empty">Loading…</div>}
       {rows !== null && visible.length === 0 && (
         <div className="empty">
-          Nothing here yet.
-          <br />
-          Tap + to add a movie or show.
+          {stars ? (
+            `Nothing you've rated ${stars}★ here.`
+          ) : (
+            <>
+              Nothing here yet.
+              <br />
+              Tap + to add a movie or show.
+            </>
+          )}
         </div>
       )}
 

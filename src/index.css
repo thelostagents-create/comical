@@ -895,6 +895,16 @@ h3 {
   font-weight: 700;
 }
 
+.star-filter {
+  flex-shrink: 0;
+  gap: 5px;
+}
+
+.tabs-inline.star-filter button {
+  flex: 1;
+  padding: 6px 2px;
+}
+
 /* --------------------------------------------------------------- stamp */
 
 .stamp {

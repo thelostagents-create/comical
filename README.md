@@ -107,6 +107,8 @@ readers to see their activity — a Goodreads-style tracker for comics.
 - **Private blurbs** — each blurb can be public or private. Private text is
   kept in its own owner-only table (`0021_private_blurbs.sql`); the star
   rating still counts towards the average.
+- **Star filter** — narrow your library, your TV list or a title's reviews to
+  one rating from 1 to 5.
 - **Journal names** — rename your comic and TV journals under Edit profile.
   An opened journal still says which of the two it is.
 - **Theme save slots** — in the custom profile editor, keep up to 3 sets of

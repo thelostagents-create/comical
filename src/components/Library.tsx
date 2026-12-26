@@ -5,6 +5,7 @@ import {
   createIssues,
   createSeries,
   fetchLibrary,
+  fetchMySeriesRatings,
   fetchRecentSeries,
   getComicVineVolume,
   saveIssueCharacters,
@@ -21,6 +22,7 @@ import { Icon } from "./Icons";
 import BlurbAudience from "./BlurbAudience";
 import Modal from "./Modal";
 import RatingStars from "./RatingStars";
+import StarFilter from "./StarFilter";
 import { Toast, useToast } from "./Toast";
 
 const FILTERS: Array<LibraryStatus | "all"> = ["all", "reading", "plan_to_read", "completed", "dropped"];
@@ -39,11 +41,14 @@ export default function Library({
   const [loadingMore, setLoadingMore] = useState(false);
   const [filter, setFilter] = useState<LibraryStatus | "all">("all");
   const [showAdd, setShowAdd] = useState(false);
+  const [stars, setStars] = useState(0);
+  const [ratings, setRatings] = useState(new Map<string, number>());
   const { message, show } = useToast();
   const sentinelRef = useRef<HTMLDivElement | null>(null);
 
   async function reload() {
     if (!profile) return;
+    fetchMySeriesRatings(profile.id).then(setRatings, () => show("Couldn't load your ratings"));
     const page = await fetchLibrary(profile.id, LIBRARY_PAGE_SIZE, 0);
     setRows(page);
     setHasMore(page.length === LIBRARY_PAGE_SIZE);
@@ -78,7 +83,8 @@ export default function Library({
     setLoadingMore(false);
   }
 
-  const visible = rows?.filter((r) => filter === "all" || r.status === filter) ?? [];
+  const visible =
+    rows?.filter((r) => (filter === "all" || r.status === filter) && (!stars || ratings.get(r.series_id) === stars)) ?? [];
 
   return (
     <div>
@@ -92,12 +98,21 @@ export default function Library({
         ))}
       </div>
 
+      <StarFilter value={stars} onChange={setStars} />
+
       {rows === null && <div className="empty">Loading…</div>}
-      {rows !== null && visible.length === 0 && (
+      {/* With more pages still coming, a match may yet turn up. */}
+      {rows !== null && visible.length === 0 && !(stars && hasMore) && (
         <div className="empty">
-          Nothing here yet.
-          <br />
-          Tap + to add a comic you're reading.
+          {stars ? (
+            `Nothing you've rated ${stars}★ here.`
+          ) : (
+            <>
+              Nothing here yet.
+              <br />
+              Tap + to add a comic you're reading.
+            </>
+          )}
         </div>
       )}
 

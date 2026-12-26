@@ -257,6 +257,20 @@ export interface LibraryRow extends LibraryEntry {
   readCount: number;
 }
 
+// Your star rating for each series you've rated, keyed by series id.
+export async function fetchMySeriesRatings(userId: string) {
+  const rows = await fetchAllRows<{ target_id: string; rating: number }>((from, to) =>
+    db()
+      .from("ratings")
+      .select("target_id, rating")
+      .eq("user_id", userId)
+      .eq("target_type", "series")
+      .order("id")
+      .range(from, to),
+  );
+  return new Map(rows.map((r) => [r.target_id, r.rating]));
+}
+
 // limit/offset are optional so callers that need the whole library (e.g.
 // cross-referencing a character's runs) keep getting everything, while the
 // Library page itself can page through 50 at a time.
