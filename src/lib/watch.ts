@@ -81,6 +81,15 @@ export function timesWatched(title: WatchTitle, watchedCount: number) {
   return Math.max(title.times_watched ?? 0, finished ? 1 : 0);
 }
 
+// Where a title stands in lists. Ticking episodes doesn't change the saved
+// status, so a part-ticked show counts as Watching and a fully ticked one as
+// Watched. Choosing Watching or Dropped yourself always wins.
+export function listStatus(title: WatchRow): WatchStatus {
+  if (title.status === "watching" || title.status === "dropped") return title.status;
+  if (timesWatched(title, title.watchedCount) > 0) return "completed";
+  return title.watchedCount > 0 ? "watching" : title.status;
+}
+
 // How many movies or episodes to count: for a show, the ticked episodes, or
 // every episode for each time through, whichever is more.
 export function plays(title: WatchRow) {

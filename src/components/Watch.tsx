@@ -5,6 +5,7 @@ import {
   fetchWatchedEpisodes,
   fetchWatchList,
   getWatchTitle,
+  listStatus,
   removeWatchTitle,
   saveWatchBlurb,
   searchMovies,
@@ -40,6 +41,12 @@ const FILTERS: Array<[WatchKind | "all", string]> = [
   ["tv", "Shows"],
 ];
 
+const STATUS_FILTERS: Array<[WatchStatus | "all", string]> = [
+  ["all", "any status"],
+  ["watching", "Watching"],
+  ["completed", "Watched"],
+];
+
 const message = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong.");
 
 export function Credit() {
@@ -73,6 +80,7 @@ function WatchList({
   const [rows, setRows] = useState<WatchRow[] | null>(null);
   const [filter, setFilter] = useState<WatchKind | "all">("all");
   const [stars, setStars] = useState(0);
+  const [status, setStatus] = useState<WatchStatus | "all">("all");
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState("");
 
@@ -83,7 +91,12 @@ function WatchList({
 
   // Starred first, like the comic library; otherwise newest first.
   const visible = (
-    rows?.filter((r) => (filter === "all" || r.kind === filter) && (!stars || r.rating === stars)) ?? []
+    rows?.filter(
+      (r) =>
+        (filter === "all" || r.kind === filter) &&
+        (status === "all" || listStatus(r) === status) &&
+        (!stars || r.rating === stars),
+    ) ?? []
   ).sort((a, b) => Number(!!b.starred) - Number(!!a.starred));
 
   return (
@@ -98,14 +111,22 @@ function WatchList({
         ))}
       </div>
 
+      <div className="tabs-inline" role="group" aria-label="Filter by status">
+        {STATUS_FILTERS.map(([value, label]) => (
+          <button key={value} className={status === value ? "active" : ""} aria-pressed={status === value} onClick={() => setStatus(value)}>
+            {label}
+          </button>
+        ))}
+      </div>
+
       <StarFilter value={stars} onChange={setStars} />
 
       {error && <div className="auth-error">{error}</div>}
       {rows === null && !error && <div className="empty">Loading…</div>}
       {rows !== null && visible.length === 0 && (
         <div className="empty">
-          {stars ? (
-            `Nothing you've rated ${stars}★ here.`
+          {stars || status !== "all" ? (
+            "Nothing matches these filters."
           ) : (
             <>
               Nothing here yet.
@@ -140,7 +161,7 @@ function WatchList({
                   {row.watchedCount}/{row.episode_count || "–"}
                 </span>
               )}
-              <span>{WATCH_STATUS_LABELS[row.status]}</span>
+              <span>{WATCH_STATUS_LABELS[listStatus(row)]}</span>
             </div>
             {row.kind === "tv" && !!row.episode_count && (
               <div className="progress-bar">
