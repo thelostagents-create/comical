@@ -8,6 +8,7 @@ import Feed from "./components/Feed";
 import Profile from "./components/Profile";
 import SeriesDetail from "./components/SeriesDetail";
 import Journal from "./components/Journal";
+import TitlePreview from "./components/TitlePreview";
 import TvJournal from "./components/TvJournal";
 import Watch from "./components/Watch";
 import AccentPicker from "./components/AccentPicker";
@@ -23,6 +24,8 @@ import type { Profile as ProfileType } from "./types";
 export type View =
   | { tab: "library" }
   | { tab: "tv"; titleId?: string; journal?: boolean; from?: View }
+  // Someone else's movie or show.
+  | { tab: "preview"; titleId: string; from: View }
   | { tab: "fandom" }
   | { tab: "discover" }
   | { tab: "feed" }
@@ -78,11 +81,21 @@ function Shell() {
         <TvJournal
           owner={view.owner}
           onBack={() => setView(view.from)}
-          onOpen={(titleId) => setView({ tab: "tv", titleId, journal: true })}
+          onOpen={(titleId) =>
+            setView(view.owner ? { tab: "preview", titleId, from: view } : { tab: "tv", titleId, journal: true })
+          }
         />
       ) : (
         <Journal owner={view.owner} onBack={() => setView(view.from)} onOpenSeries={openSeries} />
       );
+  } else if (view.tab === "preview") {
+    body = (
+      <TitlePreview
+        titleId={view.titleId}
+        onBack={() => setView(view.from)}
+        onOpenOwn={(titleId) => setView({ tab: "tv", titleId, from: view.from })}
+      />
+    );
   } else if (view.tab === "library") {
     body = <Library onOpenSeries={openSeries} onOpenJournal={() => openJournal("comics")} />;
   } else if (view.tab === "tv") {
@@ -115,7 +128,7 @@ function Shell() {
 
   // Series pages and journals keep the tab they were opened from lit.
   let origin = view;
-  while (origin.tab === "series" || origin.tab === "journal") origin = origin.from;
+  while (origin.tab === "series" || origin.tab === "journal" || origin.tab === "preview") origin = origin.from;
   const tab = origin.tab;
 
   return (

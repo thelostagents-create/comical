@@ -45,7 +45,7 @@ function Stat({ value, label }: { value: number | string; label: string }) {
 export default function TvJournal({
   owner,
   onBack,
-  onOpen: openTitle,
+  onOpen,
 }: {
   owner?: Profile;
   onBack: () => void;
@@ -54,8 +54,6 @@ export default function TvJournal({
   const { profile } = useAuth();
   const { cover, save: saveCover, isSelf } = useJournalCover("tv", owner);
   const userId = owner?.id ?? profile?.id;
-  // Only your own titles can be opened, since the title page is for editing.
-  const onOpen = (titleId: string) => isSelf && openTitle(titleId);
   const [showCoverModal, setShowCoverModal] = useState(false);
   const [rows, setRows] = useState<WatchRow[] | null>(null);
   const [showHistory, setShowHistory] = useState(false);

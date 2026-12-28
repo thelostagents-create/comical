@@ -42,7 +42,7 @@ const FILTERS: Array<[WatchKind | "all", string]> = [
 
 const message = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong.");
 
-function Credit() {
+export function Credit() {
   return (
     <div className="sub" style={{ textAlign: "center", fontSize: 10, opacity: 0.6, marginTop: 18 }}>
       Shows from TVmaze (CC BY-SA). Movies from OMDb (CC BY-NC 4.0).
