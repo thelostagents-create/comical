@@ -193,27 +193,31 @@ export default function TvJournal({
         </div>
       </div>
 
-      <div className="section-title">most-watched shows</div>
-      {topShows.length === 0 ? (
-        <div className="empty">
-          Nothing here yet.
-          <br />
-          {isSelf ? "Tick off some episodes to see your shows here." : ""}
-        </div>
-      ) : (
-        <div className="cover-grid">
-          {topShows.map((r) => (
-            <div className="cover-tile" key={r.id} onClick={() => onOpen(r.id)}>
-              <WatchCover row={r} />
-              <h3>{r.title}</h3>
-              <div className="tile-meta">
-                <span>
-                  {r.watchedCount} {r.watchedCount === 1 ? "episode" : "episodes"}
-                </span>
-              </div>
+      {isSelf && (
+        <>
+          <div className="section-title">most-watched shows</div>
+          {topShows.length === 0 ? (
+            <div className="empty">
+              Nothing here yet.
+              <br />
+              Tick off some episodes to see your shows here.
             </div>
-          ))}
-        </div>
+          ) : (
+            <div className="cover-grid">
+              {topShows.map((r) => (
+                <div className="cover-tile" key={r.id} onClick={() => onOpen(r.id)}>
+                  <WatchCover row={r} />
+                  <h3>{r.title}</h3>
+                  <div className="tile-meta">
+                    <span>
+                      {r.watchedCount} {r.watchedCount === 1 ? "episode" : "episodes"}
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </>
       )}
 
       <BlurbsHeading isSelf={isSelf} count={blurbs.length} open={showBlurbs} onToggle={() => setShowBlurbs(!showBlurbs)} />
