@@ -18,6 +18,7 @@ import { timeAgo } from "../lib/format";
 import type { Character, Profile, Series } from "../types";
 import EditCharacterImageModal from "./EditCharacterImageModal";
 import { Icon } from "./Icons";
+import BlurbsHeading from "./BlurbsHeading";
 import JournalTitle from "./JournalTitle";
 import JournalVisibility from "./JournalVisibility";
 import ImageField from "./ImageField";
@@ -55,6 +56,7 @@ export default function Journal({
   const [characterRuns, setCharacterRuns] = useState<LibraryRow[] | null>(null);
   const [runsPage, setRunsPage] = useState(0);
   const [showHistory, setShowHistory] = useState(false);
+  const [showBlurbs, setShowBlurbs] = useState(false);
   const [readHistory, setReadHistory] = useState<ReadHistoryEntry[] | null>(null);
   const [historyExhausted, setHistoryExhausted] = useState(false);
   const [loadingMoreHistory, setLoadingMoreHistory] = useState(false);
@@ -201,16 +203,17 @@ export default function Journal({
         </div>
       )}
 
-      <div className="section-title">{isSelf ? "your blurbs" : "blurbs"}</div>
-      {blurbs === null && <div className="empty">Loading…</div>}
-      {blurbs !== null && blurbs.length === 0 && (
+      <BlurbsHeading isSelf={isSelf} count={blurbs?.length ?? 0} open={showBlurbs} onToggle={() => setShowBlurbs(!showBlurbs)} />
+      {(isSelf || showBlurbs) && blurbs === null && <div className="empty">Loading…</div>}
+      {(isSelf || showBlurbs) && blurbs !== null && blurbs.length === 0 && (
         <div className="empty">
           Nothing here yet.
           <br />
           {isSelf ? "Rate a series or issue with a note and it'll show up here." : ""}
         </div>
       )}
-      {blurbs !== null &&
+      {(isSelf || showBlurbs) &&
+        blurbs !== null &&
         blurbs.map((b) => (
           <div
             className="card blurb-card"

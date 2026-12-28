@@ -18,6 +18,7 @@ import {
 import type { Profile } from "../types";
 import { fetchShow } from "../lib/tvmaze";
 import { Icon } from "./Icons";
+import BlurbsHeading from "./BlurbsHeading";
 import JournalTitle from "./JournalTitle";
 import JournalVisibility from "./JournalVisibility";
 import { CoverModal } from "./Journal";
@@ -57,6 +58,7 @@ export default function TvJournal({
   const [showCoverModal, setShowCoverModal] = useState(false);
   const [rows, setRows] = useState<WatchRow[] | null>(null);
   const [showHistory, setShowHistory] = useState(false);
+  const [showBlurbs, setShowBlurbs] = useState(false);
   const [episodes, setEpisodes] = useState<EpisodeRead[] | null>(null);
   const [exhausted, setExhausted] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -126,6 +128,11 @@ export default function TvJournal({
   const average = rated.length ? (rated.reduce((sum, r) => sum + r.rating!, 0) / rated.length).toFixed(1) : "–";
   const topShows = shows.filter((r) => r.watchedCount > 0).sort((a, b) => b.watchedCount - a.watchedCount).slice(0, TOP_SHOWS);
   const count = (value: number) => (rows ? value : "–");
+  // Visitors see each thing watched once, newest first, instead of the history.
+  const seen = all
+    .filter((r) => r.watchedCount > 0 || timesWatched(r, r.watchedCount) > 0)
+    .sort((a, b) => (b.finished_at ?? b.added_at).localeCompare(a.finished_at ?? a.added_at));
+  const blurbsOpen = isSelf || showBlurbs;
   const watchedEpisodes = all.reduce((sum, r) => sum + r.watchedCount, 0);
   const minutes = Math.round(all.reduce((sum, r) => sum + plays(r) * episodeMinutes(r), 0));
   // A total with titles still to be looked up would read as too low.
@@ -209,15 +216,15 @@ export default function TvJournal({
         </div>
       )}
 
-      <div className="section-title">{isSelf ? "your blurbs" : "blurbs"}</div>
-      {rows !== null && blurbs.length === 0 && (
+      <BlurbsHeading isSelf={isSelf} count={blurbs.length} open={showBlurbs} onToggle={() => setShowBlurbs(!showBlurbs)} />
+      {blurbsOpen && rows !== null && blurbs.length === 0 && (
         <div className="empty">
           Nothing here yet.
           <br />
           {isSelf ? "Write a blurb on a movie or show and it'll show up here." : ""}
         </div>
       )}
-      {blurbs.map((r) => (
+      {blurbsOpen && blurbs.map((r) => (
         <div className="card blurb-card" key={r.id} onClick={() => onOpen(r.id)}>
           <div className="blurb-head">
             <span className="blurb-label">{r.title}</span>
@@ -233,34 +240,55 @@ export default function TvJournal({
         </div>
       ))}
 
-      <div className="section-title" style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-        <span>{isSelf ? "everything you've watched" : "everything they've watched"}</span>
-        <button
-          className="btn-link"
-          onClick={() => {
-            setShowHistory(!showHistory);
-            if (episodes === null && !loading) loadHistory();
-          }}
-        >
-          {showHistory ? "Hide" : "Show"}
-        </button>
-      </div>
-      {showHistory && (
+      {isSelf ? (
         <>
-          {(episodes === null || rows === null) && !error && <div className="empty">Loading…</div>}
-          {episodes !== null && rows !== null && (
-            <History rows={rows} episodes={episodes} complete={exhausted} onOpen={onOpen} />
-          )}
-          {episodes !== null && !exhausted && episodes.length < HISTORY_HARD_CAP && (
-            <button className="btn-secondary" style={{ width: "100%", marginTop: 4 }} disabled={loading} onClick={loadHistory}>
-              {loading ? "Loading…" : "Show more"}
+          <div className="section-title" style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+            <span>everything you've watched</span>
+            <button
+              className="btn-link"
+              onClick={() => {
+                setShowHistory(!showHistory);
+                if (episodes === null && !loading) loadHistory();
+              }}
+            >
+              {showHistory ? "Hide" : "Show"}
             </button>
+          </div>
+          {showHistory && (
+            <>
+              {(episodes === null || rows === null) && !error && <div className="empty">Loading…</div>}
+              {episodes !== null && rows !== null && (
+                <History rows={rows} episodes={episodes} complete={exhausted} onOpen={onOpen} />
+              )}
+              {episodes !== null && !exhausted && episodes.length < HISTORY_HARD_CAP && (
+                <button className="btn-secondary" style={{ width: "100%", marginTop: 4 }} disabled={loading} onClick={loadHistory}>
+                  {loading ? "Loading…" : "Show more"}
+                </button>
+              )}
+              {episodes !== null && episodes.length >= HISTORY_HARD_CAP && (
+                <div className="sub" style={{ margin: "8px 0 0" }}>
+                  Showing your {HISTORY_HARD_CAP} most recently watched episodes.
+                </div>
+              )}
+            </>
           )}
-          {episodes !== null && episodes.length >= HISTORY_HARD_CAP && (
-            <div className="sub" style={{ margin: "8px 0 0" }}>
-              Showing your {HISTORY_HARD_CAP} most recently watched episodes.
-            </div>
-          )}
+        </>
+      ) : (
+        <>
+          <div className="section-title">everything they've watched</div>
+          {rows !== null && seen.length === 0 && <div className="empty">Nothing here yet.</div>}
+          <div className="cover-grid">
+            {seen.map((r) => (
+              <div className="cover-tile" key={r.id} onClick={() => onOpen(r.id)}>
+                <WatchCover row={r} />
+                <h3>{r.title}</h3>
+                <div className="tile-meta">
+                  <span>{r.kind === "movie" ? "Movie" : "Show"}</span>
+                  {r.rating && <span>{r.rating}★</span>}
+                </div>
+              </div>
+            ))}
+          </div>
         </>
       )}
 
