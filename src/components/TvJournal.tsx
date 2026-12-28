@@ -284,11 +284,25 @@ interface Entry {
   key: string;
   row: WatchRow;
   at: string;
-  season?: number;
-  episodes: number[];
+  // Empty for a movie.
+  episodes: { season: number; episode: number }[];
 }
 
-// Episodes and finished movies, newest first, with a run through one season
+// "Season 1 · Episodes 1-9" for one season; "Seasons 1-3 · 24 episodes" for more.
+function describeRun(watched: { season: number; episode: number }[]) {
+  const seasons = [...new Set(watched.map((w) => w.season))].sort((a, b) => a - b);
+  const numbers = watched.map((w) => w.episode);
+  if (seasons.length === 1) {
+    const min = Math.min(...numbers);
+    const max = Math.max(...numbers);
+    return `Season ${seasons[0]} · ${min === max ? `Episode ${min}` : `Episodes ${min}-${max}`}`;
+  }
+  const unbroken = seasons[seasons.length - 1] - seasons[0] === seasons.length - 1;
+  const list = unbroken ? `${seasons[0]}-${seasons[seasons.length - 1]}` : seasons.join(", ");
+  return `Seasons ${list} · ${watched.length} episodes`;
+}
+
+// Episodes and finished movies, newest first, with a run through one show
 // (a binge, or "Mark season watched") collapsed into a single line.
 function History({
   rows,
@@ -308,7 +322,7 @@ function History({
     ...episodes.flatMap((e) => {
       const row = byId.get(e.title_id);
       return row
-        ? [{ key: `${e.title_id}:${e.season}:${e.episode}`, row, at: e.watched_at, season: e.season, episodes: [e.episode] }]
+        ? [{ key: `${e.title_id}:${e.season}:${e.episode}`, row, at: e.watched_at, episodes: [{ season: e.season, episode: e.episode }] }]
         : [];
     }),
     ...rows
@@ -321,7 +335,7 @@ function History({
   const groups: Entry[] = [];
   for (const item of items) {
     const last = groups[groups.length - 1];
-    if (last && last.row.id === item.row.id && last.season === item.season) last.episodes.push(...item.episodes);
+    if (last && last.row.id === item.row.id) last.episodes.push(...item.episodes);
     else groups.push({ ...item, episodes: [...item.episodes] });
   }
 
@@ -332,12 +346,7 @@ function History({
   return (
     <>
       {groups.map((g) => {
-        const min = Math.min(...g.episodes);
-        const max = Math.max(...g.episodes);
-        const what =
-          g.season === undefined
-            ? "Movie"
-            : `Season ${g.season} · ${min === max ? `Episode ${min}` : `Episodes ${min}-${max}`}`;
+        const what = g.episodes.length === 0 ? "Movie" : describeRun(g.episodes);
         return (
           <div className="card series-row" key={g.key} onClick={() => onOpen(g.row.id)}>
             <WatchPoster url={g.row.poster_url} title={g.row.title} />
